@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reserva tu hora · Qupo</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages/reservar.css">
+</head>
+<body>
+  <header class="site-header container">
+    <a class="brand" href="/"><span class="brand__mark" aria-hidden="true"></span>Qupo</a>
+  </header>
+
+  <main class="container">
+    <div class="intro">
+      <h1>Reserva tu hora</h1>
+      <p>Elige un día y una hora disponibles. Para asegurar tu hora pagas un abono, que define el profesional.</p>
+    </div>
+
+    <section class="pro card" id="professional" aria-label="Profesional"></section>
+
+    <section aria-labelledby="calendar-title">
+      <div class="cal__head">
+        <button class="btn btn--sm" type="button" id="prev-month">Anterior</button>
+        <h2 class="cal__title" id="calendar-title" tabindex="-1"></h2>
+        <button class="btn btn--sm" type="button" id="next-month">Siguiente</button>
+      </div>
+
+      <ul class="cal__legend">
+        <li><i class="cal__swatch"></i>Hora disponible</li>
+        <li><i class="cal__swatch cal__swatch--busy"></i>Hora ocupada</li>
+      </ul>
+
+      <div class="cal__weekdays" id="calendar-weekdays" aria-hidden="true"></div>
+      <div class="cal__grid" id="calendar-grid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer container">
+    <p>Reservas con Qupo</p>
+  </footer>
+
+  <!-- Ventana de reserva -->
+  <div class="modal-overlay" id="booking-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Reserva de hora">
+      <button class="modal__close" type="button" data-close aria-label="Cerrar">×</button>
+
+      <!-- Paso 1: datos del cliente -->
+      <form id="step-details" novalidate>
+        <h2 class="modal__title">Tus datos</h2>
+        <p class="modal__when" data-when></p>
+
+        <div class="field" data-field="fullName">
+          <label class="field__label" for="fullName">Nombre y apellido</label>
+          <input class="field__input" id="fullName" name="fullName" type="text" autocomplete="name">
+          <p class="field__error"></p>
+        </div>
+
+        <div class="field" data-field="whatsapp">
+          <label class="field__label" for="whatsapp">WhatsApp</label>
+          <input class="field__input" id="whatsapp" name="whatsapp" type="tel" autocomplete="tel" placeholder="+56 9 1234 5678">
+          <p class="field__error"></p>
+        </div>
+
+        <div class="field" data-field="email">
+          <label class="field__label" for="email">Correo</label>
+          <input class="field__input" id="email" name="email" type="email" autocomplete="email">
+          <p class="field__error"></p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="instagram">Usuario de Instagram <span class="field__optional">(opcional)</span></label>
+          <input class="field__input" id="instagram" name="instagram" type="text" placeholder="@tuusuario">
+        </div>
+
+        <fieldset class="field fieldset">
+          <legend class="field__label">¿Cómo prefieres recibir tus avisos?</legend>
+          <div class="choice-row">
+            <label class="choice"><input type="radio" name="channel" value="whatsapp" checked> WhatsApp</label>
+            <label class="choice"><input type="radio" name="channel" value="email"> Correo</label>
+          </div>
+        </fieldset>
+
+        <div class="field" data-field="detail">
+          <label class="field__label" for="detail">Detalle de lo que quieres</label>
+          <textarea class="field__input" id="detail" name="detail" placeholder="Ej.: Tatuaje de mariposa en color negro, en el antebrazo, de 5 cm."></textarea>
+          <p class="field__error"></p>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="reference">Imagen de referencia <span class="field__optional">(opcional)</span></label>
+          <input class="field__input" id="reference" name="reference" type="file" accept="image/*">
+        </div>
+
+        <div class="modal__actions">
+          <button class="btn btn--primary" type="submit">Continuar</button>
+          <button class="btn" type="button" data-close>Cancelar</button>
+        </div>
+      </form>
+
+      <!-- Paso 2: abono y política -->
+      <form id="step-payment" hidden novalidate>
+        <h2 class="modal__title">Revisa y paga tu abono</h2>
+        <p class="modal__when" data-when></p>
+
+        <div class="deposit">
+          <span class="deposit__amount" id="deposit-amount"></span>
+          <span class="deposit__note">Abono definido por el profesional</span>
+        </div>
+
+        <h3>Política de reserva</h3>
+        <ul class="policy" id="policy-list"></ul>
+
+        <label class="choice">
+          <input type="checkbox" id="policy-accept">
+          <span>Leí y acepto la política, incluido el registro de mi asistencia.</span>
+        </label>
+        <p class="field__error" id="policy-error"></p>
+
+        <div class="modal__actions">
+          <button class="btn btn--primary" type="submit" id="pay-button">Pagar abono</button>
+          <button class="btn" type="button" id="back-button">Volver</button>
+        </div>
+      </form>
+
+      <!-- Paso 3: confirmación -->
+      <section id="step-done" hidden>
+        <h2 class="modal__title">Reserva enviada</h2>
+        <p><span class="badge badge--pending">En espera de confirmación</span></p>
+        <dl class="summary" id="done-summary"></dl>
+        <h3>Qué sigue</h3>
+        <ol class="next-steps" id="next-steps"></ol>
+        <div class="modal__actions">
+          <button class="btn btn--primary" type="button" data-close>Volver al calendario</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module" src="/js/pages/reservar.js"></script>
+</body>
+</html>
