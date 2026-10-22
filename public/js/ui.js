@@ -32,3 +32,38 @@ export function renderSummary(target, rows) {
     target.append(term, description);
   });
 }
+
+// Convierte "Estudio Luna Tattoo" en "estudio-luna-tattoo"
+export function slugify(value) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+// Muestra u oculta los errores de los campos marcados con data-field
+// y lleva el foco al primero que tenga error.
+export function showFieldErrors(form, errors) {
+  form.querySelectorAll('[data-field]').forEach((field) => {
+    const message = errors[field.dataset.field];
+    field.classList.toggle('field--error', Boolean(message));
+    field.querySelector('.field__error').textContent = message || '';
+    field.querySelector('.field__input').setAttribute('aria-invalid', String(Boolean(message)));
+  });
+  form.querySelector('.field--error .field__input')?.focus();
+}
+
+// Botones "Mostrar / Ocultar" de los campos de contraseña
+export function setupPasswordToggles() {
+  document.querySelectorAll('[data-toggle-password]').forEach((button) => {
+    const input = document.getElementById(button.dataset.togglePassword);
+    button.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.textContent = show ? 'Ocultar' : 'Mostrar';
+    });
+  });
+}
