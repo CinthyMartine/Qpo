@@ -1,0 +1,136 @@
+/* 
+Variables de diseño
+Único lugar donde se definen colores, tipografía,
+espaciados, radios y sombras.
+*/
+
+:root {
+/* Color (modo claro) */
+    --color-paper: #f2f3fb;        /* fondo de la página */
+    --color-surface: #ffffff;      /* tarjetas, modales, inputs */
+    --color-ink: #151838;          /* texto principal */
+    --color-muted: #5a5e82;        /* texto secundario */
+    --color-line: #d8daec;         /* bordes */
+
+    --color-accent: #4a3df5;       /* acciones principales */
+    --color-accent-hover: #3b2fd8;
+    --color-accent-soft: #e9e7ff;  /* fondos suaves del acento */
+    --color-on-accent: #ffffff;
+
+    --color-stub: #ffe27a;         /* "entrada" amarilla: horas y abono */
+    --color-on-stub: #2b2300;
+    --color-busy: #e3e5f2;         /* horas ocupadas */
+
+    --color-ok: #1d7a52;
+    --color-ok-soft: #dcf3e8;
+    --color-warn: #b4232c;
+    --color-warn-soft: #fde4e5;
+
+    --color-overlay: rgba(10, 12, 30, 0.62);
+
+/*Tipografía */
+    --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Figtree", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+
+    --text-xs: 0.8125rem;   /* 13px */
+    --text-sm: 0.9375rem;   /* 15px */
+    --text-base: 1rem;      /* 16px */
+    --text-lg: 1.125rem;    /* 18px */
+    --text-xl: 1.375rem;    /* 22px */
+    --text-2xl: 1.75rem;    /* 28px */
+    --text-3xl: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+    --text-4xl: clamp(2.5rem, 1.8rem + 3vw, 3.75rem);
+
+    --weight-regular: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+    --weight-bold: 700;
+    --weight-black: 800;
+
+/* Espaciado (múltiplos de 4px)*/
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 3rem;
+    --space-8: 4rem;
+
+/*Radios*/
+    --radius-sm: 8px;      /* inputs, etiquetas */
+    --radius-md: 12px;     /* tarjetas pequeñas, horas */
+    --radius-lg: 18px;     /* modales y paneles */
+    --radius-pill: 999px;  /* botones */
+
+  /* Sombras */
+    --shadow-sm: 0 1px 2px rgba(21, 24, 56, 0.06);
+    --shadow-md: 0 6px 18px rgba(21, 24, 56, 0.08);
+    --shadow-lg: 0 18px 48px rgba(21, 24, 56, 0.16);
+
+/* Layout y movimiento */
+    --container: 1040px;
+    --transition: 150ms ease;
+
+    color-scheme: light;
+}
+
+/* Modo oscuro (según el sistema) */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --color-paper: #0e1022;
+        --color-surface: #181b36;
+        --color-ink: #eceefc;
+        --color-muted: #a1a5c9;
+        --color-line: #2f335c;
+
+        --color-accent: #8f86ff;
+        --color-accent-hover: #a59eff;
+        --color-accent-soft: #272352;
+        --color-on-accent: #0e0a33;
+
+        --color-stub: #f5d65c;
+        --color-on-stub: #241d00;
+        --color-busy: #23264a;
+
+        --color-ok: #5fd6a2;
+        --color-ok-soft: #12382a;
+        --color-warn: #ff8a90;
+        --color-warn-soft: #43181c;
+
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+        --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.4);
+        --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.55);
+
+        color-scheme: dark;
+    }
+}
+
+/* Modo oscuro (forzado con data-theme="dark") */
+:root[data-theme="dark"] {
+    --color-paper: #0e1022;
+    --color-surface: #181b36;
+    --color-ink: #eceefc;
+    --color-muted: #a1a5c9;
+    --color-line: #2f335c;
+
+    --color-accent: #8f86ff;
+    --color-accent-hover: #a59eff;
+    --color-accent-soft: #272352;
+    --color-on-accent: #0e0a33;
+
+    --color-stub: #f5d65c;
+    --color-on-stub: #241d00;
+    --color-busy: #23264a;
+
+    --color-ok: #5fd6a2;
+    --color-ok-soft: #12382a;
+    --color-warn: #ff8a90;
+    --color-warn-soft: #43181c;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.55);
+
+    color-scheme: dark;
+    }
