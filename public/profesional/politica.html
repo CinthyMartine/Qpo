@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Política de reserva · Qupo</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages/politica.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="container app-header__inner">
+      <a class="brand" href="/profesional/panel.html"><span class="brand__mark" aria-hidden="true"></span>Qupo</a>
+      <nav class="app-nav" aria-label="Principal">
+        <a class="app-nav__link" href="/profesional/panel.html">Panel</a>
+        <a class="app-nav__link" href="/profesional/politica.html" aria-current="page">Política</a>
+        <a class="app-nav__link" href="/profesional/disponibilidad.html">Disponibilidad</a>
+      </nav>
+      <a class="btn btn--sm" href="/profesional/login.html">Cerrar sesión</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <h1>Política de reserva</h1>
+      <span class="badge badge--pending" id="status-badge">Enlace sin publicar</span>
+      <p class="page-head__lead">Define tus reglas una vez. Tus clientes las ven y las aceptan antes de pagar el abono. Sin política no puedes publicar tu enlace de reservas.</p>
+    </div>
+
+    <!-- Aparece al guardar -->
+    <section class="card publish" id="publish-card" tabindex="-1" hidden>
+      <p class="alert alert--ok" role="status">Política guardada. Tu enlace de reservas ya está activo.</p>
+      <div class="publish__row">
+        <code class="publish__link" id="publish-link"></code>
+        <button class="btn btn--sm" type="button" id="copy-link">Copiar enlace</button>
+        <a class="btn btn--sm btn--primary" href="/reservar.html" target="_blank" rel="noopener">Ver mi página</a>
+      </div>
+      <p class="field__hint">Envíaselo a tus clientes por Instagram o WhatsApp cuando acuerden el trabajo.</p>
+    </section>
+
+    <div class="policy-layout">
+      <form class="policy-form" id="policy-form" novalidate>
+
+        <!-- Abono -->
+        <section class="card">
+          <h2 class="section__title">Abono</h2>
+          <p class="section__lead">Lo pagan tus clientes para asegurar su hora. Ellos no pueden modificar el monto.</p>
+          <div class="form-grid">
+            <div class="field" data-field="deposit">
+              <label class="field__label" for="deposit">Monto del abono (CLP)</label>
+              <input class="field__input" id="deposit" name="deposit" type="text" inputmode="numeric" autocomplete="off" placeholder="15.000">
+              <p class="field__hint">Entre $1.000 y $500.000.</p>
+              <p class="field__error"></p>
+            </div>
+            <div class="field" data-field="depositDays">
+              <label class="field__label" for="depositDays">Vigencia del abono</label>
+              <select class="field__input" id="depositDays" name="depositDays">
+                <option value="" selected disabled>Elige una opción</option>
+                <option value="7">1 semana (7 días)</option>
+                <option value="14">14 días</option>
+                <option value="30">1 mes (30 días)</option>
+              </select>
+              <p class="field__hint">Se cuenta desde la fecha de la cita original.</p>
+              <p class="field__error"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Reagendamiento y confirmación -->
+        <section class="card">
+          <h2 class="section__title">Reagendamiento y confirmación</h2>
+          <p class="section__lead">El cliente reagenda solo, sin pagar de nuevo, dentro de la vigencia de su abono.</p>
+          <div class="form-grid">
+            <div class="field" data-field="reschedules">
+              <label class="field__label" for="reschedules">Reagendamientos permitidos</label>
+              <select class="field__input" id="reschedules" name="reschedules">
+                <option value="" selected disabled>Elige una opción</option>
+                <option value="0">No permito reagendar</option>
+                <option value="1">1 vez</option>
+                <option value="2">2 veces</option>
+                <option value="3">3 veces</option>
+              </select>
+              <p class="field__error"></p>
+            </div>
+            <div class="field" data-field="confirmHours">
+              <label class="field__label" for="confirmHours">Plazo para confirmar reservas</label>
+              <select class="field__input" id="confirmHours" name="confirmHours">
+                <option value="" selected disabled>Elige una opción</option>
+                <option value="1">1 hora</option>
+                <option value="2">2 horas</option>
+                <option value="3">3 horas</option>
+                <option value="6">6 horas</option>
+                <option value="12">12 horas</option>
+                <option value="24">24 horas</option>
+              </select>
+              <p class="field__hint">Máximo 24 horas. Si no confirmas a tiempo, el abono se devuelve solo.</p>
+              <p class="field__error"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Recordatorio -->
+        <section class="card">
+          <h2 class="section__title">Recordatorio</h2>
+          <p class="section__lead">Tu cliente recibe un aviso con tres opciones: Asistiré, Cancelar y Reagendar.</p>
+          <div class="field" data-field="reminderHours">
+            <label class="field__label" for="reminderHours">Anticipación del recordatorio</label>
+            <select class="field__input" id="reminderHours" name="reminderHours">
+              <option value="" selected disabled>Elige una opción</option>
+              <option value="2">2 horas antes</option>
+              <option value="6">6 horas antes</option>
+              <option value="12">12 horas antes</option>
+              <option value="24">1 día antes</option>
+              <option value="48">2 días antes</option>
+            </select>
+            <p class="field__error"></p>
+          </div>
+        </section>
+
+        <!-- Indicaciones -->
+        <section class="card">
+          <h2 class="section__title">Indicaciones de la cita</h2>
+          <p class="section__lead">Se envían junto con la confirmación de la hora.</p>
+          <div class="field" data-field="address">
+            <label class="field__label" for="address">Dirección</label>
+            <input class="field__input" id="address" name="address" type="text" autocomplete="street-address" placeholder="Av. Providencia 1234, oficina 5, Santiago">
+            <p class="field__error"></p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="instructions">Cómo llegar o qué llevar <span class="field__optional">(opcional)</span></label>
+            <textarea class="field__input" id="instructions" name="instructions" placeholder="Ej.: Toca el timbre 5. Llega 10 minutos antes y trae tu carnet."></textarea>
+          </div>
+        </section>
+
+        <!-- Texto guía -->
+        <section class="card">
+          <h2 class="section__title">Formulario de reserva</h2>
+          <p class="section__lead">Tus clientes cuentan qué quieren en un campo de texto libre. Un ejemplo les ayuda a darte los datos que necesitas.</p>
+          <div class="field">
+            <label class="field__label" for="formGuide">Texto de ayuda <span class="field__optional">(opcional)</span></label>
+            <textarea class="field__input" id="formGuide" name="formGuide" placeholder="Ej.: Tatuaje de mariposa en color negro, en el antebrazo, de 5 centímetros. Adjunta una imagen de referencia."></textarea>
+            <p class="field__hint">Para una peluquería sería algo como: "Corte de pelo para mujer, estilo escalonado, más tintura color castaño."</p>
+          </div>
+        </section>
+
+        <!-- Seguimiento -->
+        <section class="card">
+          <h2 class="section__title">Mensaje después de la cita</h2>
+          <p class="section__lead">Mantiene el contacto y ayuda a que tu cliente vuelva. Solo se envía si marcas la cita como "Realizada", y una sola vez.</p>
+
+          <label class="switch">
+            <input class="switch__input" type="checkbox" id="followupEnabled" name="followupEnabled">
+            <span class="switch__track" aria-hidden="true"></span>
+            <span>Enviar mensaje de seguimiento</span>
+          </label>
+
+          <div class="followup" id="followup-fields" hidden>
+            <div class="field" data-field="followupText">
+              <label class="field__label" for="followupText">Mensaje</label>
+              <textarea class="field__input" id="followupText" name="followupText"></textarea>
+              <p class="field__error"></p>
+              <p class="field__hint"><button class="link" type="button" id="use-template">Usar mensaje de ejemplo</button></p>
+            </div>
+
+            <div class="form-grid">
+              <div class="field" data-field="followupDelay">
+                <label class="field__label" for="followupDelay">Cuándo se envía</label>
+                <select class="field__input" id="followupDelay" name="followupDelay">
+                  <option value="" selected disabled>Elige una opción</option>
+                  <option value="2">2 horas después</option>
+                  <option value="6">6 horas después</option>
+                  <option value="24">24 horas después</option>
+                  <option value="48">48 horas después</option>
+                </select>
+                <p class="field__error"></p>
+              </div>
+              <div class="field" data-field="reviewUrl">
+                <label class="field__label" for="reviewUrl">Enlace para dejar una reseña <span class="field__optional">(opcional)</span></label>
+                <input class="field__input" id="reviewUrl" name="reviewUrl" type="url" autocomplete="off" placeholder="https://g.page/...">
+                <p class="field__error"></p>
+              </div>
+            </div>
+
+            <div class="field" data-field="followupImage">
+              <label class="field__label" for="followupImage">Imagen adjunta <span class="field__optional">(opcional)</span></label>
+              <input class="field__input" id="followupImage" name="followupImage" type="file" accept="image/*">
+              <p class="field__hint">Por ejemplo, la imagen con los cuidados posteriores. Máximo 2 MB.</p>
+              <p class="field__error"></p>
+              <div class="image-preview" id="image-preview" hidden>
+                <img id="image-thumb" alt="Vista previa de la imagen adjunta">
+                <button class="btn btn--sm" type="button" id="remove-image">Quitar imagen</button>
+              </div>
+            </div>
+
+            <label class="switch">
+              <input class="switch__input" type="checkbox" id="followupRebook" name="followupRebook">
+              <span class="switch__track" aria-hidden="true"></span>
+              <span>Incluir enlace para reservar de nuevo</span>
+            </label>
+          </div>
+        </section>
+
+        <div class="save-bar">
+          <button class="btn btn--primary" type="submit" id="save-button">Guardar y publicar mi enlace</button>
+          <span class="field__hint" id="save-hint">Los cambios aplican a las reservas nuevas.</span>
+        </div>
+      </form>
+
+      <!-- Vista previa -->
+      <aside class="card policy-preview" aria-labelledby="preview-title">
+        <h2 class="preview__title" id="preview-title">Así lo verá tu cliente</h2>
+        <p class="preview__lead">Antes de pagar, el cliente ve el abono y acepta esta política.</p>
+
+        <div class="deposit">
+          <span class="deposit__amount" id="preview-deposit">—</span>
+          <span class="deposit__note">Abono para reservar tu hora</span>
+        </div>
+
+        <ul class="preview__list" id="preview-list"></ul>
+
+        <p class="alert preview__note">Cada abono guarda la política que estaba vigente cuando se pagó, así que cambiarla después no afecta reservas anteriores.</p>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module" src="/js/pages/politica.js"></script>
+</body>
+</html>

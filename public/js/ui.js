@@ -67,3 +67,25 @@ export function setupPasswordToggles() {
     });
   });
 }
+
+// Texto de la política que acepta el cliente antes de pagar.
+// Acepta valores incompletos para poder mostrar una vista previa mientras se escribe.
+export function policyLines({ reschedules, depositDays, confirmHours }) {
+  const lines = ['Si no avisas, cancelas definitivamente o dejas vencer el abono, lo pierdes.'];
+
+  if (Number.isInteger(reschedules)) {
+    lines.push(
+      reschedules === 0
+        ? 'Esta reserva no permite reagendar.'
+        : `Puedes reagendar ${reschedules} ${reschedules === 1 ? 'vez' : 'veces'} sin pagar de nuevo` +
+          (depositDays ? `, dentro de ${depositDays} días desde la fecha de tu cita.` : '.')
+    );
+  }
+
+  if (confirmHours) {
+    lines.push(`Si el profesional no confirma en ${confirmHours} ${confirmHours === 1 ? 'hora' : 'horas'}, el abono se devuelve automáticamente.`);
+  }
+
+  lines.push('Registramos si asistes a tus citas. Solo el profesional puede ver ese historial.');
+  return lines;
+}
