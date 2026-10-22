@@ -374,6 +374,34 @@ textarea.field__input {
     }
 }
 
+/* Cabecera y pie de página */
+.site-header {
+    padding-block: var(--space-5);
+}
+
+.site-footer {
+    padding-block: var(--space-6) var(--space-7);
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+}
+
+/* Resumen (lista de datos)*/
+.summary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-4) 0;
+}
+
+.summary dt {
+    color: var(--color-muted);
+}
+
+.summary dd {
+    margin: 0;
+    font-weight: var(--weight-semibold);
+    overflow-wrap: anywhere;
+}
 /* Marca */
 .brand {
     display: inline-flex;

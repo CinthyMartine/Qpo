@@ -1,8 +1,8 @@
 // Qupo · Página pública de reservas
 import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey } from '../calendar.js';
-import { formatMoney, normalizeWhatsapp, isEmail } from '../ui.js';
+   import { formatMoney, normalizeWhatsapp, isEmail, renderSummary } from '../ui.js';
 
-/* ---------- Datos de ejemplo (se reemplazan por la API en la Fase 3) ---------- */
+/* Datos de ejemplo (se reemplazan por la API en la Fase 3) */
 const PROFESSIONAL = {
   name: 'Estudio de ejemplo',
   service: 'Tatuaje',
@@ -14,13 +14,13 @@ const SLOT_TIMES = ['10:00', '11:30', '14:00', '15:30', '17:00'];
 const MAX_MONTHS_AHEAD = 2;
 const booked = new Set(); // horas "reservadas" durante esta sesión de prueba
 
-/* ---------- Estado ---------- */
+/* Estado  */
 const now = new Date();
 const view = { year: now.getFullYear(), month: now.getMonth() };
 let selected = null; // { date, time }
 let customer = null; // datos del formulario
 
-/* ---------- Elementos ---------- */
+/* Elementos */
 const $ = (id) => document.getElementById(id);
 const grid = $('calendar-grid');
 const prevButton = $('prev-month');
@@ -29,7 +29,7 @@ const modal = $('booking-modal');
 const detailsForm = $('step-details');
 const paymentForm = $('step-payment');
 
-/* ---------- Horas disponibles de un día ---------- */
+/* Horas disponibles de un día */
 // Devuelve null si el día no tiene horas (pasado o domingo).
 function getSlots(date) {
   const today = new Date();
@@ -42,7 +42,7 @@ function getSlots(date) {
   }));
 }
 
-/* ---------- Calendario ---------- */
+/* Calendario */
 function renderCell(date) {
   if (!date) return '<div class="cal__cell cal__cell--empty"></div>';
 
@@ -83,7 +83,7 @@ function changeMonth(step) {
   renderCalendar();
 }
 
-/* ---------- Ventana de reserva ---------- */
+/* Ventana de reserva */
 function showStep(id) {
   ['step-details', 'step-payment', 'step-done'].forEach((step) => {
     $(step).hidden = step !== id;
@@ -112,7 +112,7 @@ function closeModal() {
   $('calendar-title').focus();
 }
 
-/* ---------- Paso 1: validar datos ---------- */
+/* Paso 1: validar datos */
 function validateDetails() {
   const form = detailsForm.elements;
   const errors = {};
@@ -155,7 +155,7 @@ detailsForm.addEventListener('submit', (event) => {
   showStep('step-payment');
 });
 
-/* ---------- Paso 2: abono y política ---------- */
+/* Paso 2: abono y política */
 function renderPayment() {
   const { reschedules, depositDays, confirmHours } = PROFESSIONAL.policy;
   $('deposit-amount').textContent = formatMoney(PROFESSIONAL.deposit);
@@ -190,18 +190,7 @@ paymentForm.addEventListener('submit', async (event) => {
 
 $('back-button').addEventListener('click', () => showStep('step-details'));
 
-/* ---------- Paso 3: confirmación ---------- */
-// Los datos del cliente se insertan con textContent para evitar inyección de HTML.
-function renderSummary(target, rows) {
-  target.replaceChildren();
-  rows.forEach(([label, value]) => {
-    const term = document.createElement('dt');
-    const description = document.createElement('dd');
-    term.textContent = label;
-    description.textContent = value;
-    target.append(term, description);
-  });
-}
+/* Paso 3: confirmación*/
 
 function renderDone() {
   renderSummary($('done-summary'), [
@@ -217,7 +206,7 @@ function renderDone() {
   ].map((text) => `<li>${text}</li>`).join('');
 }
 
-/* ---------- Eventos ---------- */
+/* Eventos */
 grid.addEventListener('click', (event) => {
   const button = event.target.closest('.ticket');
   if (!button || button.disabled) return;
@@ -235,7 +224,7 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !modal.hidden) closeModal();
 });
 
-/* ---------- Inicio ---------- */
+/* Inicio */
 $('professional').innerHTML = `
   <span class="pro__name">${PROFESSIONAL.name}</span>
   <span class="pro__meta">${PROFESSIONAL.service}</span>

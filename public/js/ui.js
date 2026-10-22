@@ -19,3 +19,16 @@ export function normalizeWhatsapp(value) {
 export function isEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
+
+// Dibuja una lista de datos (término / descripción) usando textContent,
+// para que lo que escriba una persona nunca se interprete como HTML.
+export function renderSummary(target, rows) {
+  target.replaceChildren();
+  rows.forEach(([label, value]) => {
+    const term = document.createElement('dt');
+    const description = document.createElement('dd');
+    term.textContent = label;
+    description.textContent = value;
+    target.append(term, description);
+  });
+}
