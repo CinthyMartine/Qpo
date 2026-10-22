@@ -1,6 +1,6 @@
 // Qupo · Página pública de reservas
 import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey } from '../calendar.js';
-   import { formatMoney, normalizeWhatsapp, isEmail, renderSummary } from '../ui.js';
+import { formatMoney, normalizeWhatsapp, isEmail, renderSummary, policyLines } from '../ui.js';
 
 /* Datos de ejemplo (se reemplazan por la API en la Fase 3) */
 const PROFESSIONAL = {
@@ -159,12 +159,8 @@ detailsForm.addEventListener('submit', (event) => {
 function renderPayment() {
   const { reschedules, depositDays, confirmHours } = PROFESSIONAL.policy;
   $('deposit-amount').textContent = formatMoney(PROFESSIONAL.deposit);
-  $('policy-list').innerHTML = [
-    'Si no avisas, cancelas definitivamente o dejas vencer el abono, lo pierdes.',
-    `Puedes reagendar ${reschedules} ${reschedules === 1 ? 'vez' : 'veces'} sin pagar de nuevo, dentro de ${depositDays} días desde la fecha de tu cita.`,
-    `Si el profesional no confirma en ${confirmHours} horas, el abono se devuelve automáticamente.`,
-    'Registramos si asistes a tus citas. Solo el profesional puede ver ese historial.',
-  ].map((text) => `<li>${text}</li>`).join('');
+  $('policy-list').innerHTML = policyLines(PROFESSIONAL.policy)
+      .map((text) => `<li>${text}</li>`).join('');
   $('policy-accept').checked = false;
   $('policy-error').textContent = '';
 }
