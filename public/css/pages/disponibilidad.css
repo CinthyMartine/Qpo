@@ -1,0 +1,112 @@
+/* =========================================================
+   Qupo · Disponibilidad del profesional
+   ========================================================= */
+
+.avail-layout {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+  padding-bottom: var(--space-7);
+}
+
+@media (min-width: 960px) {
+  .avail-layout {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  .avail-preview {
+    position: sticky;
+    top: var(--space-5);
+  }
+}
+
+.avail-form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.duration {
+  max-width: 320px;
+}
+
+/* ---------- Filas de días ---------- */
+.days {
+  margin-top: var(--space-2);
+}
+
+.day {
+  display: grid;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-line);
+}
+
+@media (min-width: 720px) {
+  .day {
+    grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .day .field__error {
+    grid-column: 2 / -1;
+  }
+}
+
+.day__times {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.day__times .field__input {
+  min-width: 0;
+}
+
+.day__summary {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.day .field__error {
+  margin: 0;
+}
+
+.days__tools {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+  font-size: var(--text-sm);
+}
+
+/* ---------- Vista previa ---------- */
+.preview__title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-lg);
+}
+
+.preview__lead {
+  margin: 0 0 var(--space-4);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.preview-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+
+.preview-slots .ticket {
+  cursor: default;
+}
+
+.preview-slots .ticket:hover {
+  transform: none;
+}
+
+.preview__empty {
+  margin: var(--space-4) 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}

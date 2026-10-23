@@ -57,3 +57,25 @@ export function fromKey(key) {
   const [year, month, day] = key.split('-').map(Number);
   return new Date(year, month - 1, day);
 }
+
+// Horas ("HH:MM") <-> minutos desde la medianoche
+export function timeToMinutes(time) {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+export function minutesToTime(total) {
+  const hours = String(Math.floor(total / 60)).padStart(2, '0');
+  const minutes = String(total % 60).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
+// Turnos de un día: uno tras otro desde la hora de inicio,
+// sin pasarse de la hora de término.
+export function buildSlots(start, end, duration) {
+  const slots = [];
+  for (let t = timeToMinutes(start); t + duration <= timeToMinutes(end); t += duration) {
+    slots.push(minutesToTime(t));
+  }
+  return slots;
+}
