@@ -625,3 +625,28 @@ select.field__input {
   outline: 3px solid var(--color-accent);
   outline-offset: 3px;
 }
+
+/* ---------- Secciones de formulario ---------- */
+.section__title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-lg);
+}
+
+.section__lead {
+  margin: 0 0 var(--space-5);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.form-grid {
+  display: grid;
+  gap: 0 var(--space-5);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.save-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}

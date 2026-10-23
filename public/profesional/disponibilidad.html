@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Disponibilidad · Qupo</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages/disponibilidad.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="container app-header__inner">
+      <a class="brand" href="/profesional/panel.html"><span class="brand__mark" aria-hidden="true"></span>Qupo</a>
+      <nav class="app-nav" aria-label="Principal">
+        <a class="app-nav__link" href="/profesional/panel.html">Panel</a>
+        <a class="app-nav__link" href="/profesional/politica.html">Política</a>
+        <a class="app-nav__link" href="/profesional/disponibilidad.html" aria-current="page">Disponibilidad</a>
+      </nav>
+      <a class="btn btn--sm" href="/profesional/login.html">Cerrar sesión</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <h1>Disponibilidad</h1>
+      <p class="page-head__lead">Elige los días que atiendes, tu horario y cuánto dura cada turno. Con eso se generan las horas que tus clientes pueden reservar.</p>
+    </div>
+
+    <p class="alert alert--ok" id="saved" role="status" hidden>Disponibilidad guardada. Los cambios aplican a las horas que se reserven desde ahora; las citas que ya tienes no se modifican.</p>
+
+    <div class="avail-layout">
+      <form class="avail-form" id="avail-form" novalidate>
+
+        <section class="card">
+          <h2 class="section__title">Duración de cada turno</h2>
+          <p class="section__lead">Los turnos van uno después de otro dentro de tu horario.</p>
+          <div class="field duration" data-field="duration">
+            <label class="field__label" for="duration">Duración</label>
+            <select class="field__input" id="duration" name="duration">
+              <option value="30">30 minutos</option>
+              <option value="45">45 minutos</option>
+              <option value="60" selected>1 hora</option>
+              <option value="90">1 hora 30 minutos</option>
+              <option value="120">2 horas</option>
+              <option value="180">3 horas</option>
+              <option value="240">4 horas</option>
+            </select>
+            <p class="field__error"></p>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 class="section__title">Días y horarios</h2>
+          <p class="section__lead">Activa los días que atiendes y define desde qué hora hasta qué hora.</p>
+
+          <p class="alert alert--warn" id="days-error" role="alert" hidden></p>
+
+          <div class="days" id="days"></div>
+
+          <div class="days__tools">
+            <button class="link" type="button" id="copy-monday">Copiar el horario del lunes a martes–viernes</button>
+          </div>
+        </section>
+
+        <div class="save-bar">
+          <button class="btn btn--primary" type="submit" id="save-button">Guardar disponibilidad</button>
+        </div>
+      </form>
+
+      <aside class="card avail-preview" aria-labelledby="preview-title">
+        <h2 class="preview__title" id="preview-title">Horas que verá tu cliente</h2>
+        <p class="preview__lead">Elige un día para ver sus turnos.</p>
+
+        <div class="field">
+          <label class="field__label" for="preview-day">Día</label>
+          <select class="field__input" id="preview-day"></select>
+        </div>
+
+        <div class="preview-slots" id="preview-slots"></div>
+        <p class="preview__empty" id="preview-empty" hidden></p>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module" src="/js/pages/disponibilidad.js"></script>
+</body>
+</html>
