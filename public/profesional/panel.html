@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel · Qupo</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages/panel.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="container app-header__inner">
+      <a class="brand" href="/profesional/panel.html"><span class="brand__mark" aria-hidden="true"></span>Qupo</a>
+      <nav class="app-nav" aria-label="Principal">
+        <a class="app-nav__link" href="/profesional/panel.html" aria-current="page">Panel</a>
+        <a class="app-nav__link" href="/profesional/politica.html">Política</a>
+        <a class="app-nav__link" href="/profesional/disponibilidad.html">Disponibilidad</a>
+      </nav>
+      <a class="btn btn--sm" href="/profesional/login.html">Cerrar sesión</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <h1>Panel</h1>
+      <p class="page-head__lead">Confirma reservas, cierra tus citas y revisa cómo va tu mes.</p>
+    </div>
+
+    <section class="card todo" id="todo" aria-label="Pendientes"></section>
+
+    <div class="month-bar">
+      <button class="btn btn--sm" type="button" id="prev-month">Anterior</button>
+      <h2 class="month-bar__title" id="month-title"></h2>
+      <button class="btn btn--sm" type="button" id="next-month">Siguiente</button>
+    </div>
+
+    <section class="panel-section" aria-labelledby="summary-title">
+      <h2 class="section__title" id="summary-title">Resumen del mes</h2>
+      <dl class="stat-grid" id="stats"></dl>
+      <p class="field__hint">Cobrados: total de abonos pagados por las citas del mes. Perdidos: abonos que el cliente perdió por no asistir o cancelar. Devueltos: abonos que se devolvieron.</p>
+    </section>
+
+    <section class="pcal" aria-label="Calendario del mes">
+      <div class="pcal__weekdays" id="cal-weekdays" aria-hidden="true"></div>
+      <div class="pcal__grid" id="cal-grid"></div>
+    </section>
+
+    <section class="panel-section" aria-labelledby="list-title">
+      <h2 class="section__title" id="list-title" tabindex="-1">Citas</h2>
+      <div class="filters" id="filters"></div>
+      <ul class="appt-list" id="appt-list"></ul>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <!-- Ventana de acción -->
+  <div class="modal-overlay" id="action-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="action-title">
+      <button class="modal__close" type="button" data-close aria-label="Cerrar">×</button>
+      <h2 class="modal__title" id="action-title"></h2>
+      <p class="modal__who" id="action-who"></p>
+      <p id="action-text"></p>
+
+      <form id="action-form" novalidate>
+        <div class="field" id="reason-field" data-field="reason" hidden>
+          <label class="field__label" for="reason">Motivo</label>
+          <textarea class="field__input" id="reason" name="reason"></textarea>
+          <p class="field__hint">Queda en el registro junto con la fecha.</p>
+          <p class="field__error"></p>
+        </div>
+        <div class="modal__actions">
+          <button class="btn btn--primary" type="submit" id="action-confirm"></button>
+          <button class="btn" type="button" data-close>Volver</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/js/pages/panel.js"></script>
+</body>
+</html>
