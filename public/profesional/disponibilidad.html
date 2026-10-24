@@ -30,18 +30,20 @@
   <main class="container">
     <div class="page-head">
       <h1>Disponibilidad</h1>
-      <p class="page-head__lead">Elige los días que atiendes, tu horario y cuánto dura cada turno. Con eso se generan las horas que tus clientes pueden reservar.</p>
+      <p class="page-head__lead">Abre los meses que quieras y elige qué días atiendes. Parte con un horario base y ajusta cada día a tu gusto.</p>
     </div>
 
-    <p class="alert alert--ok" id="saved" role="status" hidden>Disponibilidad guardada. Los cambios aplican a las horas que se reserven desde ahora; las citas que ya tienes no se modifican.</p>
+    <p class="alert alert--ok" id="saved" role="status" hidden></p>
+    <div class="alert alert--warn" id="avail-error" role="alert" tabindex="-1" hidden></div>
 
     <div class="avail-layout">
       <form class="avail-form" id="avail-form" novalidate>
 
+        <!-- 1. Duración -->
         <section class="card">
-          <h2 class="section__title">Duración de cada turno</h2>
-          <p class="section__lead">Los turnos van uno después de otro dentro de tu horario.</p>
-          <div class="field duration" data-field="duration">
+          <h2 class="section__title">1. Duración de cada turno</h2>
+          <p class="section__lead">Los turnos van uno después de otro dentro del horario de cada día.</p>
+          <div class="field duration">
             <label class="field__label" for="duration">Duración</label>
             <select class="field__input" id="duration" name="duration">
               <option value="30">30 minutos</option>
@@ -52,42 +54,122 @@
               <option value="180">3 horas</option>
               <option value="240">4 horas</option>
             </select>
-            <p class="field__error"></p>
           </div>
         </section>
 
+        <!-- 2. Meses -->
         <section class="card">
-          <h2 class="section__title">Días y horarios</h2>
-          <p class="section__lead">Activa los días que atiendes y define desde qué hora hasta qué hora.</p>
+          <h2 class="section__title">2. Meses de tu agenda</h2>
+          <p class="section__lead">Elige qué meses tienes abiertos para reservas. Puedes abrir hasta 6 meses seguidos, o dejar algunos cerrados (por ejemplo, por vacaciones).</p>
+          <div class="chips" id="month-picker"></div>
+          <div class="presets">
+            <span>Abrir rápido:</span>
+            <button class="link" type="button" data-preset="1">solo este mes</button>
+            <button class="link" type="button" data-preset="3">3 meses</button>
+            <button class="link" type="button" data-preset="6">6 meses</button>
+          </div>
+        </section>
 
-          <p class="alert alert--warn" id="days-error" role="alert" hidden></p>
+        <!-- 3. Horario base -->
+        <section class="card">
+          <h2 class="section__title">3. Horario base de la semana</h2>
+          <p class="section__lead">Es un punto de partida: lo aplicas a un mes y después cambias los días que quieras. Los meses que abras por primera vez parten con este horario.</p>
 
-          <div class="days" id="days"></div>
+          <p class="alert alert--warn" id="template-error" role="alert" hidden></p>
+          <div class="days" id="template-days"></div>
 
-          <div class="days__tools">
-            <button class="link" type="button" id="copy-monday">Copiar el horario del lunes a martes–viernes</button>
+          <div class="template__tools">
+            <button class="btn btn--sm" type="button" id="apply-month">Aplicar a este mes</button>
+            <button class="btn btn--sm" type="button" id="apply-all">Aplicar a todos los meses abiertos</button>
+          </div>
+          <p class="field__hint">Reemplaza lo que hayas cambiado a mano en esos días. Los días que ya pasaron y hoy no se modifican.</p>
+        </section>
+
+        <!-- 4. Calendario -->
+        <section class="card" aria-labelledby="editor-title">
+          <h2 class="section__title" id="editor-title">4. Ajusta día por día</h2>
+          <p class="section__lead">Haz clic en un día para abrirlo, cerrarlo o cambiar su horario. También puedes copiar ese horario a todos los mismos días de la semana del mes.</p>
+
+          <div class="chips" id="month-tabs" role="group" aria-label="Mes que estás editando"></div>
+          <p class="alert" id="calendar-empty" hidden>No tienes ningún mes abierto. Actívalo en el paso 2.</p>
+
+          <div id="calendar-wrap">
+            <ul class="dcal__legend">
+              <li><i class="dcal__swatch dcal__swatch--open"></i>Atiendes</li>
+              <li><i class="dcal__swatch"></i>Cerrado</li>
+              <li><i class="dcal__swatch dcal__swatch--warn"></i>Sin turnos (revisa el horario)</li>
+            </ul>
+            <div class="dcal__weekdays" id="editor-weekdays" aria-hidden="true"></div>
+            <div class="dcal__grid" id="editor-grid"></div>
+            <div class="template__tools">
+              <button class="btn btn--sm btn--danger" type="button" id="clear-month">Cerrar todos los días de este mes</button>
+            </div>
           </div>
         </section>
 
         <div class="save-bar">
           <button class="btn btn--primary" type="submit" id="save-button">Guardar disponibilidad</button>
+          <span class="field__hint">Las citas que ya tienes no se modifican.</span>
         </div>
       </form>
 
+      <!-- Vista previa -->
       <aside class="card avail-preview" aria-labelledby="preview-title">
-        <h2 class="preview__title" id="preview-title">Horas que verá tu cliente</h2>
-        <p class="preview__lead">Elige un día para ver sus turnos.</p>
+        <h2 class="preview__title" id="preview-title">Así va quedando tu agenda</h2>
+        <p class="preview__lead">Los días en amarillo son los que tus clientes pueden reservar.</p>
 
-        <div class="field">
-          <label class="field__label" for="preview-day">Día</label>
-          <select class="field__input" id="preview-day"></select>
+        <div class="mini__head">
+          <button class="btn btn--sm" type="button" id="mini-prev" aria-label="Mes anterior">‹</button>
+          <h3 class="mini__title" id="mini-title"></h3>
+          <button class="btn btn--sm" type="button" id="mini-next" aria-label="Mes siguiente">›</button>
         </div>
 
+        <div class="mini__weekdays" id="mini-weekdays" aria-hidden="true"></div>
+        <div class="mini__grid" id="mini-grid"></div>
+        <p class="mini__stats" id="mini-stats"></p>
+
+        <h3 class="preview__day" id="preview-day-title">Horas de un día</h3>
         <div class="preview-slots" id="preview-slots"></div>
         <p class="preview__empty" id="preview-empty" hidden></p>
       </aside>
     </div>
   </main>
+
+  <!-- Editar un día -->
+  <div class="modal-overlay" id="day-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="day-title">
+      <button class="modal__close" type="button" data-close aria-label="Cerrar">×</button>
+      <h2 class="modal__title" id="day-title"></h2>
+
+      <form id="day-form" novalidate>
+        <label class="switch">
+          <input class="switch__input" type="checkbox" id="day-open" name="open">
+          <span class="switch__track" aria-hidden="true"></span>
+          <span>Atiendo este día</span>
+        </label>
+
+        <div class="day-times" id="day-times">
+          <div class="field">
+            <label class="field__label" for="day-start">Desde</label>
+            <input class="field__input" type="time" id="day-start" name="start">
+          </div>
+          <div class="field">
+            <label class="field__label" for="day-end">Hasta</label>
+            <input class="field__input" type="time" id="day-end" name="end">
+          </div>
+        </div>
+
+        <p class="day-summary" id="day-summary"></p>
+        <p class="field__error" id="day-error" role="alert"></p>
+
+        <div class="modal__actions">
+          <button class="btn btn--primary" type="submit">Guardar día</button>
+          <button class="btn" type="button" data-close>Cancelar</button>
+        </div>
+        <p class="day-apply"><button class="link" type="button" id="apply-weekday"></button></p>
+      </form>
+    </div>
+  </div>
 
   <script type="module" src="/js/pages/disponibilidad.js"></script>
 </body>

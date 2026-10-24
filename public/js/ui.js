@@ -68,22 +68,53 @@ export function setupPasswordToggles() {
   });
 }
 
-// Texto de la política que acepta el cliente antes de pagar.
+// 24 -> "1 día", 72 -> "3 días", 3 -> "3 horas"
+export function formatLead(hours) {
+  if (hours % 24 === 0) {
+    const days = hours / 24;
+    return `${days} ${days === 1 ? 'día' : 'días'}`;
+  }
+  return `${hours} ${hours === 1 ? 'hora' : 'horas'}`;
+}
+
+// [3, 72] -> "3 días y 3 horas"; ignora los valores vacíos y repetidos
+export function describeReminders(reminders = []) {
+  const parts = [...new Set(reminders.filter(Number.isInteger))]
+    .sort((a, b) => b - a)
+    .map(formatLead);
+  if (parts.length <= 1) return parts.join('');
+  return `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
+}
+
+// Texto de la política que acepta el client antes de pagar.
 // Acepta valores incompletos para poder mostrar una vista previa mientras se escribe.
-export function policyLines({ reschedules, depositDays, confirmHours }) {
-  const lines = ['Si no avisas, cancelas definitivamente o dejas vencer el abono, lo pierdes.'];
+export function policyLines({ requiresDeposit, reschedules, rescheduleDays, confirmHours, reminders = [] }) {
+  const lines = [
+    requiresDeposit
+      ? 'Si no avisas, cancelas definitivamente o dejas vencer el plazo, pierdes el abono.'
+      : 'Si no puedes asistir, avísale al profesional con anticipación.',
+  ];
 
   if (Number.isInteger(reschedules)) {
     lines.push(
       reschedules === 0
         ? 'Esta reserva no permite reagendar.'
-        : `Puedes reagendar ${reschedules} ${reschedules === 1 ? 'vez' : 'veces'} sin pagar de nuevo` +
-          (depositDays ? `, dentro de ${depositDays} días desde la fecha de tu cita.` : '.')
+        : `Puedes reagendar ${reschedules} ${reschedules === 1 ? 'vez' : 'veces'}` +
+          (requiresDeposit ? ' sin pagar de nuevo' : '') +
+          (rescheduleDays ? `, dentro de ${rescheduleDays} días desde la fecha de tu cita.` : '.')
     );
   }
 
   if (confirmHours) {
-    lines.push(`Si el profesional no confirma en ${confirmHours} ${confirmHours === 1 ? 'hora' : 'horas'}, el abono se devuelve automáticamente.`);
+    const unit = confirmHours === 1 ? 'hora' : 'horas';
+    lines.push(`Si el profesional no confirma en ${confirmHours} ${unit}, ` +
+      (requiresDeposit ? 'el abono se devuelve automáticamente.' : 'la reserva se cancela automáticamente.'));
+  }
+
+  const reminderText = describeReminders(reminders);
+  if (reminderText) {
+    const noun = new Set(reminders.filter(Number.isInteger)).size === 1 ? 'un recordatorio' : 'recordatorios';
+    lines.push(`Te enviaremos ${noun} ${reminderText} antes de tu cita.`);
   }
 
   lines.push('Registramos si asistes a tus citas. Solo el profesional puede ver ese historial.');

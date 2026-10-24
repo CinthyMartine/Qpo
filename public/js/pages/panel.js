@@ -3,7 +3,8 @@ import { WEEKDAYS, buildMonth, monthName, formatLong, toKey, fromKey } from '../
 import { formatMoney, showFieldErrors } from '../ui.js';
 
 /* ---------- Datos de ejemplo (se reemplazan por la API en la Fase 3) ---------- */
-const POLICY = { confirmHours: 24, followupEnabled: true, followupDelayHours: 24 };
+// Para probar el caso sin abono, cambia requiresDeposit a false
+const POLICY = { requiresDeposit: true, confirmHours: 24, followupEnabled: true, followupDelayHours: 24 };
 const DEPOSIT = 15000;
 
 function at(days, time) {
@@ -19,7 +20,7 @@ function hoursAgo(hours) {
 }
 
 function appt(id, start, status, customer, detail, depositStatus, extra = {}) {
-  return {
+  const item = {
     id,
     start,
     status,
@@ -30,6 +31,9 @@ function appt(id, start, status, customer, detail, depositStatus, extra = {}) {
     deposit: { amount: DEPOSIT, status: depositStatus, refundedAt: null, refundReason: '' },
     ...extra,
   };
+  // Sin abono: la cita no tiene abono (en la API real llegará deposit: null)
+  if (!POLICY.requiresDeposit) item.deposit = null;
+  return item;
 }
 
 const ANA = { fullName: 'Ana Pérez', whatsapp: '+56912345678', email: 'ana.perez@correo.cl', instagram: '@anaperez', channel: 'whatsapp' };
@@ -197,7 +201,7 @@ function actionsFor(a) {
       actions.push(['cancel', 'Cancelar cita', 'btn btn--sm']);
     }
   }
-  if ((a.status === 'no_show' || a.status === 'cancelled_client') && a.deposit.status === 'lost') {
+  if ((a.status === 'no_show' || a.status === 'cancelled_client') && a.deposit?.status === 'lost') {
     actions.push(['refund', 'Devolver abono', 'btn btn--sm']);
   }
   return actions;
@@ -234,16 +238,23 @@ function renderMonth() {
 function renderStats() {
   const month = monthAppointments();
   const count = (status) => month.filter((a) => a.status === status).length;
-  const total = (items) => items.reduce((sum, a) => sum + a.deposit.amount, 0);
+  const total = (items) => items.reduce((sum, a) => sum + (a.deposit?.amount ?? 0), 0);
+  const byDeposit = (status) => month.filter((a) => a.deposit?.status === status);
 
   const stats = [
     ['Citas realizadas', count('done')],
     ['Inasistencias', count('no_show')],
     ['Cancelaciones', count('cancelled_client') + count('cancelled_pro')],
-    ['Abonos cobrados', formatMoney(total(month))],
-    ['Abonos perdidos', formatMoney(total(month.filter((a) => a.deposit.status === 'lost')))],
-    ['Abonos devueltos', formatMoney(total(month.filter((a) => a.deposit.status === 'refunded')))],
+    ...(POLICY.requiresDeposit ? [
+      ['Abonos cobrados', formatMoney(total(month))],
+      ['Abonos perdidos', formatMoney(total(byDeposit('lost')))],
+      ['Abonos devueltos', formatMoney(total(byDeposit('refunded')))],
+    ] : []),
   ];
+
+  // Nota que explica los abonos (opcional: solo si le pusiste id="stats-note" en panel.html)
+  const note = $('stats-note');
+  if (note) note.hidden = !POLICY.requiresDeposit;
 
   $('stats').replaceChildren(...stats.map(([label, value]) => {
     const box = el('div', 'stat');
@@ -309,12 +320,9 @@ function renderItem(a) {
   when.append(el('span', 'appt-item__date', formatLong(a.start)), el('span', 'appt-item__time', timeText(a.start)));
 
   const head = el('div', 'appt-item__head');
-  head.append(
-    el('h3', 'appt-item__name', a.customer.fullName),
-    el('span', ...STATUS[a.status]),
-    el('span', ...DEPOSIT_STATUS[a.deposit.status]),
-    historyBadge(a),
-  );
+  head.append(el('h3', 'appt-item__name', a.customer.fullName), el('span', ...STATUS[a.status]));
+  if (a.deposit) head.append(el('span', ...DEPOSIT_STATUS[a.deposit.status]));
+  head.append(historyBadge(a));
 
   const contact = [a.customer.whatsapp, a.customer.email];
   if (a.customer.instagram) contact.push(a.customer.instagram);
@@ -327,12 +335,12 @@ function renderItem(a) {
 
   if (a.status === 'awaiting') {
     const deadline = new Date(a.paidAt.getTime() + POLICY.confirmHours * 3600000);
-    body.append(el('p', 'appt-item__note', `Confirma antes del ${formatLong(deadline)} a las ${timeText(deadline)}. Si no, el abono se devuelve solo.`));
+    body.append(el('p', 'appt-item__note', `Confirma antes del ${formatLong(deadline)} a las ${timeText(deadline)}. Si no, ${a.deposit ? 'el abono se devuelve solo.' : 'la reserva se cancela sola.'}`));
   }
   if (needsClosing(a)) {
     body.append(el('p', 'appt-item__note', 'Esta cita ya pasó: márcala como realizada o como no asistió.'));
   }
-  if (a.deposit.refundedAt) {
+  if (a.deposit?.refundedAt) {
     body.append(el('p', 'appt-item__note', `Abono devuelto el ${formatLong(a.deposit.refundedAt)}. Motivo: ${a.deposit.refundReason}`));
   }
 
@@ -394,57 +402,67 @@ function showToast(message) {
 /* ---------- Acciones sobre una cita ---------- */
 function cancelByProfessional(a, reason) {
   a.status = 'cancelled_pro';
-  a.deposit.status = 'refunded';
-  a.deposit.refundedAt = new Date();
-  a.deposit.refundReason = reason;
+  if (a.deposit) {
+    a.deposit.status = 'refunded';
+    a.deposit.refundedAt = new Date();
+    a.deposit.refundReason = reason;
+  }
 }
 
 const ACTIONS = {
   reject: (a) => ({
     title: 'Rechazar reserva',
-    text: 'El abono se devuelve al cliente y le avisamos por su canal preferido.',
+    text: a.deposit
+      ? 'El abono se devuelve al cliente y le avisamos por su canal preferido.'
+      : 'Le avisamos al cliente por su canal preferido.',
     reason: true,
     label: 'Rechazar reserva',
     danger: true,
     apply: (reason) => {
       cancelByProfessional(a, reason);
-      return `Reserva rechazada. Abono devuelto a ${firstName(a)}.`;
+      return a.deposit
+        ? `Reserva rechazada. Abono devuelto a ${firstName(a)}.`
+        : `Reserva rechazada. Avisamos a ${firstName(a)}.`;
     },
   }),
   cancel: (a) => ({
     title: 'Cancelar cita',
-    text: 'Tu cliente recibe el aviso de cancelación y el abono se le devuelve.',
+    text: a.deposit
+      ? 'Tu cliente recibe el aviso de cancelación y el abono se le devuelve.'
+      : 'Tu cliente recibe el aviso de cancelación.',
     reason: true,
     label: 'Cancelar cita',
     danger: true,
     apply: (reason) => {
       cancelByProfessional(a, reason);
-      return `Cita cancelada. Abono devuelto a ${firstName(a)}.`;
+      return a.deposit
+        ? `Cita cancelada. Abono devuelto a ${firstName(a)}.`
+        : `Cita cancelada. Avisamos a ${firstName(a)}.`;
     },
   }),
   done: (a) => ({
     title: 'Marcar como realizada',
     text: POLICY.followupEnabled
-      ? `El abono pasa a “usado” y se enviará el mensaje de seguimiento ${POLICY.followupDelayHours} horas después.`
-      : 'El abono pasa a “usado”.',
+      ? `${a.deposit ? 'El abono pasa a “usado” y se' : 'Se'} enviará el mensaje de seguimiento ${POLICY.followupDelayHours} horas después.`
+      : (a.deposit ? 'El abono pasa a “usado”.' : 'La cita queda como realizada.'),
     reason: false,
     label: 'Sí, fue realizada',
     danger: false,
     apply: () => {
       a.status = 'done';
-      a.deposit.status = 'used';
+      if (a.deposit) a.deposit.status = 'used';
       return POLICY.followupEnabled ? 'Cita realizada. Mensaje de seguimiento programado.' : 'Cita marcada como realizada.';
     },
   }),
   noshow: (a) => ({
     title: 'Marcar como “No asistió”',
-    text: 'El cliente pierde el abono y la inasistencia queda en su historial. No se enviará el mensaje de seguimiento.',
+    text: `${a.deposit ? 'El cliente pierde el abono y la inasistencia' : 'La inasistencia'} queda en su historial. No se enviará el mensaje de seguimiento.`,
     reason: false,
     label: 'Sí, no asistió',
     danger: true,
     apply: () => {
       a.status = 'no_show';
-      a.deposit.status = 'lost';
+      if (a.deposit) a.deposit.status = 'lost';
       return `Inasistencia registrada para ${firstName(a)}.`;
     },
   }),

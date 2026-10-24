@@ -1,5 +1,5 @@
 // Qupo · Política de reserva del profesional
-import { formatMoney, policyLines, showFieldErrors } from '../ui.js';
+import { formatMoney, policyLines, showFieldErrors, formatLead, describeReminders } from '../ui.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('policy-form');
@@ -23,11 +23,12 @@ function readDeposit() {
 
 function readPolicy() {
   return {
-    deposit: readDeposit(),
-    depositDays: readNumber(fields.depositDays),
+    requiresDeposit: fields.requiresDeposit.checked,
+deposit: fields.requiresDeposit.checked ? readDeposit() : null,
+rescheduleDays: readNumber(fields.rescheduleDays),
     reschedules: readNumber(fields.reschedules),
     confirmHours: readNumber(fields.confirmHours),
-    reminderHours: readNumber(fields.reminderHours),
+    reminders: readReminders(),
     address: fields.address.value.trim(),
     followup: {
       enabled: fields.followupEnabled.checked,
@@ -41,7 +42,14 @@ function readPolicy() {
 /* ---------- Vista previa para el cliente ---------- */
 function renderPreview() {
   const policy = readPolicy();
-  $('preview-deposit').textContent = policy.deposit ? formatMoney(policy.deposit) : '—';
+    const reminderText = describeReminders(policy.reminders);
+  $('reminders-hint').textContent = reminderText
+    ? `Tu cliente recibirá un aviso ${reminderText} antes de su cita.` : '';
+  $('preview-deposit-box').hidden = !policy.requiresDeposit;
+$('preview-lead').textContent = policy.requiresDeposit
+  ? 'Antes de pagar, el cliente ve el abono y acepta esta política.'
+  : 'El cliente reserva sin pagar y acepta esta política.';
+$('preview-deposit').textContent = policy.deposit ? formatMoney(policy.deposit) : '—';
 
   const items = policyLines(policy).map((text) => {
     const item = document.createElement('li');
@@ -64,13 +72,19 @@ function validate() {
   const policy = readPolicy();
   const errors = {};
 
+ if (policy.requiresDeposit) {
   if (policy.deposit === null) errors.deposit = 'Define el monto del abono.';
   else if (policy.deposit < 1000 || policy.deposit > 500000) errors.deposit = 'El abono debe estar entre $1.000 y $500.000.';
+}
 
-  if (policy.depositDays === null) errors.depositDays = 'Elige la vigencia del abono.';
-  if (policy.reschedules === null) errors.reschedules = 'Elige cuántos reagendamientos permites.';
+if (policy.reschedules === null) errors.reschedules = 'Elige cuántos reagendamientos permites.';
+else if (policy.reschedules > 0 && policy.rescheduleDays === null) errors.rescheduleDays = 'Elige el plazo para reagendar.';
   if (policy.confirmHours === null) errors.confirmHours = 'Elige tu plazo de confirmación (máximo 24 horas).';
-  if (policy.reminderHours === null) errors.reminderHours = 'Elige cuándo enviar el recordatorio.';
+    if (policy.reminders.some((hours) => hours === null)) {
+    errors.reminders = 'Elige cuándo enviar cada recordatorio, o quita el que sobre.';
+  } else if (new Set(policy.reminders).size !== policy.reminders.length) {
+    errors.reminders = 'Hay dos recordatorios iguales. Cambia uno o quítalo.';
+  }
   if (policy.address.length < 5) errors.address = 'Escribe la dirección donde atiendes.';
 
   if (policy.followup.enabled) {
@@ -125,6 +139,10 @@ $('use-template').addEventListener('click', () => {
   fields.followupText.focus();
 });
 
+fields.requiresDeposit.addEventListener('change', () => {
+  $('deposit-fields').hidden = !fields.requiresDeposit.checked;
+});
+
 form.addEventListener('input', renderPreview);
 form.addEventListener('change', renderPreview);
 
@@ -165,4 +183,76 @@ $('copy-link').addEventListener('click', async (event) => {
 });
 
 /* ---------- Inicio ---------- */
+/* ---------- Recordatorios ---------- */
+const MAX_REMINDERS = 3;
+const REMINDER_HOURS = [168, 72, 48, 24, 12, 6, 3, 2, 1]; // horas antes de la cita
+const remindersList = $('reminders-list');
+
+function reminderRow() {
+  const row = document.createElement('li');
+  row.className = 'reminder';
+
+  const number = document.createElement('span');
+  number.className = 'reminder__num';
+
+  const select = document.createElement('select');
+  select.className = 'field__input';
+
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Elige una opción';
+  placeholder.disabled = true;
+  placeholder.selected = true;
+  select.append(placeholder);
+
+  REMINDER_HOURS.forEach((hours) => {
+    const option = document.createElement('option');
+    option.value = String(hours);
+    option.textContent = `${formatLead(hours)} antes`;
+    select.append(option);
+  });
+
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'btn btn--sm';
+  remove.dataset.removeReminder = 'true';
+  remove.textContent = 'Quitar';
+
+  row.append(number, select, remove);
+  return row;
+}
+
+function updateReminderRows() {
+  const rows = [...remindersList.children];
+  rows.forEach((row, index) => {
+    row.querySelector('.reminder__num').textContent = `Recordatorio ${index + 1}`;
+    row.querySelector('select').setAttribute('aria-label', `Recordatorio ${index + 1}`);
+    row.querySelector('[data-remove-reminder]').hidden = rows.length === 1;
+  });
+  $('add-reminder').hidden = rows.length >= MAX_REMINDERS;
+}
+
+function readReminders() {
+  return [...remindersList.querySelectorAll('select')]
+    .map((select) => (select.value === '' ? null : Number(select.value)));
+}
+
+$('add-reminder').addEventListener('click', () => {
+  remindersList.append(reminderRow());
+  updateReminderRows();
+  renderPreview();
+  remindersList.lastElementChild.querySelector('select').focus();
+});
+
+remindersList.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-remove-reminder]');
+  if (!button) return;
+  button.closest('.reminder').remove();
+  updateReminderRows();
+  renderPreview();
+});
+
+/* ---------- Inicio ---------- */
+remindersList.append(reminderRow());
+updateReminderRows();
 renderPreview();

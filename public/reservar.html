@@ -22,7 +22,7 @@
   <main class="container">
     <div class="intro">
       <h1>Reserva tu hora</h1>
-      <p>Elige un día y una hora disponibles. Para asegurar tu hora pagas un abono, que define el profesional.</p>
+      <p id="intro-text">Elige un día y una hora disponibles. Para asegurar tu hora pagas un abono, que define el profesional.</p>
     </div>
 
     <section class="pro card" id="professional" aria-label="Profesional"></section>
@@ -108,10 +108,10 @@
 
       <!-- Paso 2: abono y política -->
       <form id="step-payment" hidden novalidate>
-        <h2 class="modal__title">Revisa y paga tu abono</h2>
+        <h2 class="modal__title" id="payment-title">Revisa y paga tu abono</h2>
         <p class="modal__when" data-when></p>
 
-        <div class="deposit">
+        <div class="deposit" id="deposit-box">
           <span class="deposit__amount" id="deposit-amount"></span>
           <span class="deposit__note">Abono definido por el profesional</span>
         </div>
