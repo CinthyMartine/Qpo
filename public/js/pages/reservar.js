@@ -8,7 +8,7 @@ const PROFESSIONAL = {
   service: 'Tatuaje',
   address: 'Av. Providencia 1234, Santiago',
   deposit: 15000,
-  policy: { reschedules: 1, depositDays: 14, confirmHours: 24 },
+  policy: { requiresDeposit: true, reschedules: 1, rescheduleDays: 14, confirmHours: 24 },
 };
 const SLOT_TIMES = ['10:00', '11:30', '14:00', '15:30', '17:00'];
 const MAX_MONTHS_AHEAD = 2;
@@ -157,10 +157,13 @@ detailsForm.addEventListener('submit', (event) => {
 
 /* Paso 2: abono y política */
 function renderPayment() {
-  const { reschedules, depositDays, confirmHours } = PROFESSIONAL.policy;
+  const { requiresDeposit } = PROFESSIONAL.policy;
+  $('payment-title').textContent = requiresDeposit ? 'Revisa y paga tu abono' : 'Revisa y confirma tu reserva';
+  $('deposit-box').hidden = !requiresDeposit;
+  $('pay-button').textContent = requiresDeposit ? 'Pagar abono' : 'Reservar hora';
   $('deposit-amount').textContent = formatMoney(PROFESSIONAL.deposit);
   $('policy-list').innerHTML = policyLines(PROFESSIONAL.policy)
-      .map((text) => `<li>${text}</li>`).join('');
+    .map((text) => `<li>${text}</li>`).join('');
   $('policy-accept').checked = false;
   $('policy-error').textContent = '';
 }
@@ -172,16 +175,17 @@ paymentForm.addEventListener('submit', async (event) => {
     return;
   }
 
+    const { requiresDeposit } = PROFESSIONAL.policy;
   const payButton = $('pay-button');
   payButton.disabled = true;
-  payButton.textContent = 'Procesando pago…';
+  payButton.textContent = requiresDeposit ? 'Procesando pago…' : 'Reservando…';
   await new Promise((resolve) => setTimeout(resolve, 900)); // simula la pasarela (Fase 4)
 
   booked.add(`${toKey(selected.date)} ${selected.time}`);
   renderDone();
   showStep('step-done');
   payButton.disabled = false;
-  payButton.textContent = 'Pagar abono';
+  payButton.textContent = requiresDeposit ? 'Pagar abono' : 'Reservar hora';
 });
 
 $('back-button').addEventListener('click', () => showStep('step-details'));
@@ -189,16 +193,19 @@ $('back-button').addEventListener('click', () => showStep('step-details'));
 /* Paso 3: confirmación*/
 
 function renderDone() {
+  const { requiresDeposit, confirmHours } = PROFESSIONAL.policy;
   renderSummary($('done-summary'), [
     ['Fecha y hora', whenText()],
     ['A nombre de', customer.fullName],
     ['Avisos por', customer.channel === 'whatsapp' ? `WhatsApp (${customer.whatsapp})` : `Correo (${customer.email})`],
-    ['Abono pagado', formatMoney(PROFESSIONAL.deposit)],
+    ...(requiresDeposit ? [['Abono pagado', formatMoney(PROFESSIONAL.deposit)]] : []),
   ]);
   $('next-steps').innerHTML = [
-    `El profesional confirma tu hora en un máximo de ${PROFESSIONAL.policy.confirmHours} horas.`,
+    `El profesional confirma tu hora en un máximo de ${confirmHours} horas.`,
     'Cuando la confirme, recibirás los detalles de la cita y un botón para agregarla a tu calendario.',
-    'Si no la confirma a tiempo, te devolvemos el abono automáticamente.',
+    requiresDeposit
+      ? 'Si no la confirma a tiempo, te devolvemos el abono automáticamente.'
+      : 'Si no la confirma a tiempo, la reserva se cancela y te avisamos.',
   ].map((text) => `<li>${text}</li>`).join('');
 }
 
@@ -226,4 +233,7 @@ $('professional').innerHTML = `
   <span class="pro__meta">${PROFESSIONAL.service}</span>
   <span class="pro__meta">${PROFESSIONAL.address}</span>`;
 $('calendar-weekdays').innerHTML = WEEKDAYS.map((day) => `<div>${day}</div>`).join('');
+$('intro-text').textContent = PROFESSIONAL.policy.requiresDeposit
+  ? 'Elige un día y una hora disponibles. Para asegurar tu hora pagas un abono, que define el profesional.'
+  : 'Elige un día y una hora disponibles. Esta reserva no requiere abono.';
 renderCalendar();

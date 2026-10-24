@@ -8,7 +8,7 @@ const PROFESSIONAL = {
   service: 'Tatuaje',
   address: 'Av. Providencia 1234, Santiago',
   deposit: 15000,
-  policy: { reschedules: 1, depositDays: 14 },
+  policy: { requiresDeposit: true, reschedules: 1, rescheduleDays: 14 },
 };
 const SLOT_TIMES = ['10:00', '11:30', '14:00', '15:30', '17:00'];
 const DURATION_MINUTES = 90;
@@ -59,11 +59,14 @@ function renderAppointment() {
   badge.textContent = label;
 
   renderSummary($('appointment-summary'), [
-    ['Profesional', PROFESSIONAL.name],
-    ['Fecha y hora', whenText()],
-    ['Dirección', PROFESSIONAL.address],
-    ['Abono pagado', formatMoney(PROFESSIONAL.deposit)],
-  ]);
+  ['Profesional', PROFESSIONAL.name],
+  ['Fecha y hora', whenText()],
+  ['Dirección', PROFESSIONAL.address],
+  ...(PROFESSIONAL.policy.requiresDeposit ? [['Abono pagado', formatMoney(PROFESSIONAL.deposit)]] : []),
+]);
+$('resched-note').textContent = PROFESSIONAL.policy.requiresDeposit
+  ? 'No pagas de nuevo. Solo se muestran las horas libres dentro del plazo para reagendar.'
+  : 'Solo se muestran las horas libres dentro del plazo para reagendar.';
 
   const canAct = appointment.status === 'confirmed';
   $('actions').hidden = !canAct;
@@ -79,8 +82,12 @@ function renderAppointment() {
 function showResult(kind) {
   const messages = {
     attended: ['alert alert--ok', `¡Listo! Confirmaste tu asistencia. Te esperamos el ${whenText()}.`],
-    cancelled: ['alert alert--warn', 'Tu cita quedó cancelada y el abono no se devuelve, según la política de reserva.'],
-    rescheduled: ['alert alert--ok', `Tu cita se movió al ${whenText()}. No pagaste de nuevo. Este enlace ya no se puede volver a usar.`],
+    cancelled: ['alert alert--warn', PROFESSIONAL.policy.requiresDeposit
+  ? 'Tu cita quedó cancelada y el abono no se devuelve, según la política de reserva.'
+  : 'Tu cita quedó cancelada.'],
+rescheduled: ['alert alert--ok', `Tu cita se movió al ${whenText()}.` +
+  (PROFESSIONAL.policy.requiresDeposit ? ' No pagaste de nuevo.' : '') +
+   ` Este enlace ya no se puede volver a usar.`],
   };
   const [className, text] = messages[kind];
   const box = $('result');
@@ -120,6 +127,7 @@ $('btn-attend').addEventListener('click', () => {
 
 /* ---------- Cancelar ---------- */
 function openCancel() {
+  $('cancel-warning').hidden = !PROFESSIONAL.policy.requiresDeposit;
   $('cancel-deposit').textContent = formatMoney(PROFESSIONAL.deposit);
   cancelModal.hidden = false;
   document.body.classList.add('is-locked');
@@ -155,7 +163,7 @@ function getRescheduleDays() {
 
   const last = new Date(appointment.start);
   last.setHours(0, 0, 0, 0);
-  last.setDate(last.getDate() + PROFESSIONAL.policy.depositDays);
+  last.setDate(last.getDate() + PROFESSIONAL.policy.rescheduleDays);
 
   const currentKey = toKey(appointment.start);
   const currentTime = timeText(appointment.start);

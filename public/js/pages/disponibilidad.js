@@ -1,13 +1,25 @@
 // Qupo · Disponibilidad del profesional
-import { buildSlots, timeToMinutes } from '../calendar.js';
-import { formatDuration, showFieldErrors } from '../ui.js';
+import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey, buildSlots, timeToMinutes } from '../calendar.js';
+import { formatDuration } from '../ui.js';
 
 const $ = (id) => document.getElementById(id);
-const form = $('avail-form');
-const daysBox = $('days');
 
-// Día 1 = lunes ... 7 = domingo. Valores iniciales de ejemplo.
-const DAYS = [
+// Crea un elemento. El texto siempre va como textContent (nunca como HTML).
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+
+/* ---------- Configuración ---------- */
+const MONTHS_AHEAD = 6;          // se puede abrir el mes actual y los 5 siguientes
+const DEFAULT_OPEN_MONTHS = 3;
+
+// Horario base de la semana (1 = lunes ... 7 = domingo). Valores iniciales de ejemplo.
+const TEMPLATE_DAYS = [
   { id: 1, name: 'Lunes', open: true, start: '10:00', end: '18:00' },
   { id: 2, name: 'Martes', open: true, start: '10:00', end: '18:00' },
   { id: 3, name: 'Miércoles', open: true, start: '10:00', end: '18:00' },
@@ -17,189 +29,636 @@ const DAYS = [
   { id: 7, name: 'Domingo', open: false, start: '10:00', end: '14:00' },
 ];
 
-/* ---------- Construcción de las filas ---------- */
-function dayRow(day) {
-  return `
-    <div class="day" data-field="day-${day.id}" data-day="${day.id}">
-      <label class="switch">
-        <input class="switch__input" type="checkbox" data-role="open"${day.open ? ' checked' : ''}>
-        <span class="switch__track" aria-hidden="true"></span>
-        <span>${day.name}</span>
-      </label>
-      <div class="day__times" data-role="times">
-        <input class="field__input" type="time" data-role="start" value="${day.start}" aria-label="${day.name}: hora de inicio">
-        <span aria-hidden="true">a</span>
-        <input class="field__input" type="time" data-role="end" value="${day.end}" aria-label="${day.name}: hora de término">
-      </div>
-      <p class="day__summary" data-role="summary"></p>
-      <p class="field__error"></p>
-    </div>`;
+// Tus clientes reservan desde mañana: hoy y los días pasados no se editan.
+const today = new Date();
+today.setHours(0, 0, 0, 0);
+
+/* ---------- Estado ---------- */
+const state = {
+  duration: 60,
+  months: new Set(),   // meses abiertos: "2026-11"
+  days: new Map(),     // días abiertos: "2026-11-05" -> { start, end }
+  view: null,          // mes que se está editando
+  previewDay: null,    // día elegido en el calendario pequeño
+};
+
+/* ---------- Utilidades de fechas ---------- */
+function monthKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
-daysBox.innerHTML = DAYS.map(dayRow).join('');
-
-/* ---------- Lectura del formulario ---------- */
-function getDuration() {
-  return Number(form.elements.duration.value);
+function monthParts(key) {
+  const [year, month] = key.split('-').map(Number);
+  return { year, month: month - 1 };
 }
 
-function readRow(row) {
-  return {
-    id: Number(row.dataset.day),
-    name: DAYS.find((day) => day.id === Number(row.dataset.day)).name,
-    open: row.querySelector('[data-role="open"]').checked,
-    start: row.querySelector('[data-role="start"]').value,
-    end: row.querySelector('[data-role="end"]').value,
-  };
+function monthLabel(key) {
+  const { year, month } = monthParts(key);
+  return `${monthName(year, month)} ${year}`;
 }
 
-function readDays() {
-  return [...daysBox.querySelectorAll('.day')].map(readRow);
+const MONTH_OPTIONS = Array.from({ length: MONTHS_AHEAD }, (_, index) =>
+  monthKey(new Date(today.getFullYear(), today.getMonth() + index, 1)));
+
+const isEditable = (date) => date > today;
+const isoWeekday = (date) => ((date.getDay() + 6) % 7) + 1;
+const upperFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function datesOf(key) {
+  const { year, month } = monthParts(key);
+  return buildMonth(year, month).filter(Boolean);
 }
 
-function slotsOf(day) {
-  if (!day.open || !day.start || !day.end) return [];
-  return buildSlots(day.start, day.end, getDuration());
+function openMonths() {
+  return MONTH_OPTIONS.filter((key) => state.months.has(key));
 }
 
-/* ---------- Resumen de cada fila ---------- */
-function updateRow(row) {
-  const day = readRow(row);
-  row.querySelector('[data-role="times"]').hidden = !day.open;
+/* ---------- Turnos de un día ---------- */
+function slotsOf(entry) {
+  return entry ? buildSlots(entry.start, entry.end, state.duration) : [];
+}
 
-  const summary = row.querySelector('[data-role="summary"]');
-  if (!day.open) {
-    summary.textContent = 'Cerrado';
-    return;
+// Devuelve el motivo si el horario no sirve, o '' si está bien.
+function entryProblem(entry) {
+  if (!entry.start || !entry.end) return 'Define la hora de inicio y la de término.';
+  const length = timeToMinutes(entry.end) - timeToMinutes(entry.start);
+  if (length <= 0) return 'La hora de término debe ser después de la de inicio.';
+  if (length < state.duration) return `Cada turno dura ${formatDuration(state.duration)}: amplía el horario o acorta el turno.`;
+  return '';
+}
+
+function monthStats(key) {
+  let days = 0;
+  let slots = 0;
+  datesOf(key).forEach((date) => {
+    const count = slotsOf(state.days.get(toKey(date))).length;
+    if (count > 0) {
+      days += 1;
+      slots += count;
+    }
+  });
+  return { days, slots };
+}
+
+function statsText(key) {
+  const { days, slots } = monthStats(key);
+  return `${plural(days, 'día abierto', 'días abiertos')} · ${plural(slots, 'turno', 'turnos')}`;
+}
+
+/* =========================================================
+   Horario base de la semana
+   ========================================================= */
+const templateBox = $('template-days');
+
+templateBox.innerHTML = TEMPLATE_DAYS.map((day) => `
+  <div class="day" data-day="${day.id}">
+    <label class="switch">
+      <input class="switch__input" type="checkbox" data-role="open"${day.open ? ' checked' : ''}>
+      <span class="switch__track" aria-hidden="true"></span>
+      <span>${day.name}</span>
+    </label>
+    <div class="day__times" data-role="times">
+      <input class="field__input" type="time" data-role="start" value="${day.start}" aria-label="${day.name}: hora de inicio">
+      <span aria-hidden="true">a</span>
+      <input class="field__input" type="time" data-role="end" value="${day.end}" aria-label="${day.name}: hora de término">
+    </div>
+    <p class="day__summary" data-role="summary"></p>
+  </div>`).join('');
+
+function readTemplate() {
+  return [...templateBox.querySelectorAll('.day')].map((row) => {
+    const id = Number(row.dataset.day);
+    return {
+      id,
+      name: TEMPLATE_DAYS.find((day) => day.id === id).name,
+      open: row.querySelector('[data-role="open"]').checked,
+      start: row.querySelector('[data-role="start"]').value,
+      end: row.querySelector('[data-role="end"]').value,
+    };
+  });
+}
+
+function templateProblem() {
+  for (const day of readTemplate()) {
+    if (!day.open) continue;
+    const problem = entryProblem(day);
+    if (problem) return `${day.name}: ${problem}`;
   }
-  if (!day.start || !day.end || timeToMinutes(day.end) <= timeToMinutes(day.start)) {
-    summary.textContent = '';
-    return;
-  }
-
-  const count = slotsOf(day).length;
-  const leftover = (timeToMinutes(day.end) - timeToMinutes(day.start)) % getDuration();
-  if (count === 0) {
-    summary.textContent = 'Sin turnos con esta duración';
-    return;
-  }
-  summary.textContent = `${count} ${count === 1 ? 'turno' : 'turnos'}` +
-    (leftover > 0 ? ` · sobran ${formatDuration(leftover)} al final` : '');
+  return '';
 }
 
-/* ---------- Vista previa ---------- */
-function renderPreview() {
-  const select = $('preview-day');
-  const open = readDays().filter((day) => day.open);
-  const previous = select.value;
+function updateTemplateRows() {
+  templateBox.querySelectorAll('.day').forEach((row) => {
+    const open = row.querySelector('[data-role="open"]').checked;
+    const start = row.querySelector('[data-role="start"]').value;
+    const end = row.querySelector('[data-role="end"]').value;
+    row.querySelector('[data-role="times"]').hidden = !open;
 
-  select.replaceChildren(...open.map((day) => {
-    const option = document.createElement('option');
-    option.value = String(day.id);
-    option.textContent = day.name;
-    return option;
+    const summary = row.querySelector('[data-role="summary"]');
+    if (!open) {
+      summary.textContent = 'Cerrado';
+      return;
+    }
+    if (entryProblem({ start, end })) {
+      summary.textContent = '';
+      return;
+    }
+    const count = buildSlots(start, end, state.duration).length;
+    const leftover = (timeToMinutes(end) - timeToMinutes(start)) % state.duration;
+    summary.textContent = plural(count, 'turno', 'turnos') +
+      (leftover > 0 ? ` · sobran ${formatDuration(leftover)} al final` : '');
+  });
+}
+
+// Aplica el horario base a los días editables de un mes (reemplaza lo que había).
+function applyTemplate(key) {
+  const template = readTemplate();
+  datesOf(key).filter(isEditable).forEach((date) => {
+    const day = template.find((item) => item.id === isoWeekday(date));
+    const dayKey = toKey(date);
+    if (day.open) state.days.set(dayKey, { start: day.start, end: day.end });
+    else state.days.delete(dayKey);
+  });
+}
+
+function showTemplateError(message) {
+  const box = $('template-error');
+  box.textContent = message;
+  box.hidden = !message;
+}
+
+function applyTemplateTo(keys) {
+  const problem = templateProblem();
+  showTemplateError(problem);
+  if (problem) return;
+  keys.forEach(applyTemplate);
+  refresh();
+}
+
+/* =========================================================
+   Meses abiertos
+   ========================================================= */
+function hasConfiguredDays(key) {
+  return datesOf(key).some((date) => state.days.has(toKey(date)));
+}
+
+function setMonthOpen(key, open) {
+  if (open) {
+    state.months.add(key);
+    // Un mes que se abre por primera vez parte con el horario base
+    if (!hasConfiguredDays(key) && !templateProblem()) applyTemplate(key);
+  } else {
+    state.months.delete(key);
+  }
+  fixView();
+}
+
+function fixView() {
+  const open = openMonths();
+  if (!open.includes(state.view)) state.view = open[0] ?? null;
+  ensurePreviewDay();
+}
+
+function ensurePreviewDay() {
+  const valid = (key) => Boolean(key && state.view && key.startsWith(state.view) &&
+    slotsOf(state.days.get(key)).length > 0);
+
+  if (valid(state.previewDay)) return;
+  state.previewDay = null;
+  if (!state.view) return;
+
+  const first = datesOf(state.view).find((date) => isEditable(date) && valid(toKey(date)));
+  state.previewDay = first ? toKey(first) : null;
+}
+
+function renderMonthPicker() {
+  $('month-picker').replaceChildren(...MONTH_OPTIONS.map((key) => {
+    const chip = el('button', 'chip', monthLabel(key));
+    chip.type = 'button';
+    chip.dataset.month = key;
+    chip.setAttribute('aria-pressed', String(state.months.has(key)));
+    return chip;
   }));
+}
 
-  if (open.some((day) => String(day.id) === previous)) select.value = previous;
-  select.disabled = open.length === 0;
+/* =========================================================
+   Calendario para editar día por día
+   ========================================================= */
+function renderTabs() {
+  const open = openMonths();
+  $('calendar-empty').hidden = open.length > 0;
+  $('calendar-wrap').hidden = open.length === 0;
 
-  const day = open.find((item) => String(item.id) === select.value);
+  $('month-tabs').replaceChildren(...open.map((key) => {
+    const chip = el('button', 'chip', monthLabel(key));
+    chip.type = 'button';
+    chip.dataset.view = key;
+    chip.setAttribute('aria-pressed', String(key === state.view));
+    return chip;
+  }));
+}
+
+function editorCell(date) {
+  const key = toKey(date);
+  const entry = state.days.get(key);
+  const editable = isEditable(date);
+
+  const cell = el('button', 'dcal__cell');
+  cell.type = 'button';
+  cell.dataset.date = key;
+  cell.disabled = !editable;
+  cell.append(el('span', 'dcal__num', String(date.getDate())));
+
+  let description = 'cerrado';
+  if (!editable) {
+    cell.classList.add('dcal__cell--past');
+    description = 'no se puede editar';
+  } else if (entry) {
+    const count = slotsOf(entry).length;
+    cell.classList.add(count > 0 ? 'dcal__cell--open' : 'dcal__cell--warn');
+    cell.append(
+      el('span', 'dcal__text', `${entry.start}–${entry.end}`),
+      el('span', 'dcal__meta', count > 0 ? plural(count, 'turno', 'turnos') : 'Sin turnos'),
+      el('span', 'dcal__dot'),
+    );
+    description = count > 0 ? `${entry.start} a ${entry.end}, ${plural(count, 'turno', 'turnos')}` : 'sin turnos, revisa el horario';
+  } else {
+    cell.append(el('span', 'dcal__meta', 'Cerrado'));
+  }
+
+  cell.setAttribute('aria-label', `${formatLong(date)}: ${description}`);
+  return cell;
+}
+
+function renderEditor() {
+  if (!state.view) {
+    $('editor-grid').replaceChildren();
+    return;
+  }
+  const { year, month } = monthParts(state.view);
+  $('editor-grid').replaceChildren(...buildMonth(year, month).map((date) =>
+    date ? editorCell(date) : el('div', 'dcal__cell dcal__cell--empty')));
+}
+
+/* =========================================================
+   Calendario pequeño y horas del día (lo que ve el cliente)
+   ========================================================= */
+function renderMini() {
+  const open = openMonths();
+  const index = open.indexOf(state.view);
+
+  $('mini-prev').disabled = index <= 0;
+  $('mini-next').disabled = index === -1 || index >= open.length - 1;
+
+  if (!state.view) {
+    $('mini-title').textContent = 'Sin meses abiertos';
+    $('mini-grid').replaceChildren();
+    $('mini-stats').textContent = 'Abre al menos un mes para ver tu agenda.';
+    return;
+  }
+
+  $('mini-title').textContent = monthLabel(state.view);
+  $('mini-stats').textContent = statsText(state.view);
+
+  const { year, month } = monthParts(state.view);
+  $('mini-grid').replaceChildren(...buildMonth(year, month).map((date) => {
+    if (!date) return el('div', 'mini__cell mini__cell--empty');
+
+    const key = toKey(date);
+    const count = isEditable(date) ? slotsOf(state.days.get(key)).length : 0;
+    const cell = el('button', 'mini__cell', String(date.getDate()));
+    cell.type = 'button';
+    cell.dataset.date = key;
+    cell.disabled = count === 0;
+    cell.setAttribute('aria-label', `${formatLong(date)}: ${count > 0 ? plural(count, 'turno disponible', 'turnos disponibles') : 'sin horas'}`);
+    if (!isEditable(date)) cell.classList.add('mini__cell--past');
+    if (count > 0) cell.classList.add('mini__cell--open');
+    if (key === state.previewDay) {
+      cell.classList.add('mini__cell--selected');
+      cell.setAttribute('aria-pressed', 'true');
+    }
+    return cell;
+  }));
+}
+
+function renderPreviewSlots() {
   const container = $('preview-slots');
   const empty = $('preview-empty');
 
-  if (!day) {
+  if (!state.previewDay) {
+    $('preview-day-title').textContent = 'Horas de un día';
     container.replaceChildren();
-    empty.textContent = 'Activa al menos un día para ver sus turnos.';
+    empty.textContent = 'Cuando tengas días abiertos, elígelos en el calendario para ver sus horas.';
     empty.hidden = false;
     return;
   }
 
-  const slots = slotsOf(day);
-  container.replaceChildren(...slots.map((time) => {
-    const ticket = document.createElement('div');
-    ticket.className = 'ticket';
-    const label = document.createElement('span');
-    label.className = 'ticket__time';
-    label.textContent = time;
-    const meta = document.createElement('span');
-    meta.className = 'ticket__meta';
-    meta.textContent = formatDuration(getDuration());
-    ticket.append(label, meta);
+  $('preview-day-title').textContent = upperFirst(formatLong(fromKey(state.previewDay)));
+  empty.hidden = true;
+
+  container.replaceChildren(...slotsOf(state.days.get(state.previewDay)).map((time) => {
+    const ticket = el('div', 'ticket');
+    ticket.append(el('span', 'ticket__time', time), el('span', 'ticket__meta', formatDuration(state.duration)));
     return ticket;
   }));
-
-  empty.textContent = slots.length === 0
-    ? 'Con este horario y esta duración no sale ningún turno.'
-    : '';
-  empty.hidden = slots.length > 0;
 }
 
+/* =========================================================
+   Dibujo general
+   ========================================================= */
 function refresh() {
-  daysBox.querySelectorAll('.day').forEach(updateRow);
-  renderPreview();
   $('saved').hidden = true;
+  updateTemplateRows();
+  renderMonthPicker();
+  renderTabs();
+  renderEditor();
+  renderMini();
+  renderPreviewSlots();
+
+  let applyLabel = 'Aplicar a este mes';
+  if (state.view) {
+    const { year, month } = monthParts(state.view);
+    applyLabel = `Aplicar a ${monthName(year, month).toLowerCase()}`;
+  }
+  $('apply-month').textContent = applyLabel;
+  $('apply-month').disabled = !state.view;
+  $('apply-all').disabled = openMonths().length === 0;
+  $('clear-month').disabled = !state.view;
 }
 
-/* ---------- Validación ---------- */
-function validate() {
-  const errors = {};
-  const duration = getDuration();
-  const days = readDays();
-  const open = days.filter((day) => day.open);
+/* =========================================================
+   Ventana para editar un día
+   ========================================================= */
+const dayModal = $('day-modal');
+const dayForm = $('day-form');
+let editingKey = null;
 
-  open.forEach((day) => {
-    if (!day.start || !day.end) {
-      errors[`day-${day.id}`] = 'Define la hora de inicio y la de término.';
-    } else if (timeToMinutes(day.end) <= timeToMinutes(day.start)) {
-      errors[`day-${day.id}`] = 'La hora de término debe ser después de la de inicio.';
-    } else if (timeToMinutes(day.end) - timeToMinutes(day.start) < duration) {
-      errors[`day-${day.id}`] = `Cada turno dura ${formatDuration(duration)}: amplía el horario o acorta el turno.`;
+function readDayForm() {
+  return {
+    open: dayForm.elements.open.checked,
+    start: dayForm.elements.start.value,
+    end: dayForm.elements.end.value,
+  };
+}
+
+function updateDayForm() {
+  const data = readDayForm();
+  $('day-times').hidden = !data.open;
+  $('day-error').textContent = '';
+
+  const summary = $('day-summary');
+  if (!data.open) {
+    summary.textContent = 'Este día quedará cerrado: tus clientes no podrán reservar.';
+  } else if (entryProblem(data)) {
+    summary.textContent = '';
+  } else {
+    const count = buildSlots(data.start, data.end, state.duration).length;
+    summary.textContent = `${plural(count, 'turno', 'turnos')} de ${formatDuration(state.duration)}.`;
+  }
+}
+
+function openDay(key) {
+  editingKey = key;
+  const date = fromKey(key);
+  const entry = state.days.get(key);
+  const base = readTemplate().find((item) => item.id === isoWeekday(date));
+
+  dayForm.elements.open.checked = Boolean(entry);
+  dayForm.elements.start.value = entry?.start || base.start || '10:00';
+  dayForm.elements.end.value = entry?.end || base.end || '18:00';
+
+  const name = weekdayName(date);
+  $('day-title').textContent = upperFirst(formatLong(date));
+  $('apply-weekday').textContent = `Aplicar a todos los ${name.endsWith('s') ? name : `${name}s`} de este mes`;
+
+  updateDayForm();
+  dayModal.hidden = false;
+  document.body.classList.add('is-locked');
+  dayForm.elements.open.focus();
+}
+
+function closeDay() {
+  dayModal.hidden = true;
+  document.body.classList.remove('is-locked');
+  const key = editingKey;
+  editingKey = null;
+  return key;
+}
+
+function focusDay(key) {
+  if (key) document.querySelector(`#editor-grid [data-date="${key}"]`)?.focus();
+}
+
+function saveDay(toAllSameWeekday) {
+  const data = readDayForm();
+  if (data.open) {
+    const problem = entryProblem(data);
+    if (problem) {
+      $('day-error').textContent = problem;
+      return;
     }
+  }
+
+  const date = fromKey(editingKey);
+  const targets = toAllSameWeekday
+    ? datesOf(monthKey(date)).filter((item) => isEditable(item) && item.getDay() === date.getDay()).map(toKey)
+    : [editingKey];
+
+  targets.forEach((key) => {
+    if (data.open) state.days.set(key, { start: data.start, end: data.end });
+    else state.days.delete(key);
   });
 
-  return { errors, noDays: open.length === 0 };
+  state.previewDay = editingKey;
+  const key = closeDay();
+  ensurePreviewDay();
+  refresh();
+  focusDay(key);
 }
 
-/* ---------- Eventos ---------- */
-daysBox.addEventListener('input', refresh);
-daysBox.addEventListener('change', refresh);
-form.elements.duration.addEventListener('change', refresh);
-$('preview-day').addEventListener('change', renderPreview);
+function cancelDay() {
+  focusDay(closeDay());
+}
 
-$('copy-monday').addEventListener('click', () => {
-  const monday = readRow(daysBox.querySelector('[data-day="1"]'));
-  [2, 3, 4, 5].forEach((id) => {
-    const row = daysBox.querySelector(`[data-day="${id}"]`);
-    row.querySelector('[data-role="open"]').checked = monday.open;
-    row.querySelector('[data-role="start"]').value = monday.start;
-    row.querySelector('[data-role="end"]').value = monday.end;
-  });
+dayForm.addEventListener('input', updateDayForm);
+dayForm.addEventListener('change', updateDayForm);
+dayForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  saveDay(false);
+});
+$('apply-weekday').addEventListener('click', () => saveDay(true));
+dayModal.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', cancelDay));
+dayModal.addEventListener('click', (event) => { if (event.target === dayModal) cancelDay(); });
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !dayModal.hidden) cancelDay();
+});
+
+/* =========================================================
+   Eventos de la página
+   ========================================================= */
+const form = $('avail-form');
+
+form.elements.duration.addEventListener('change', () => {
+  state.duration = Number(form.elements.duration.value);
+  ensurePreviewDay();
   refresh();
 });
 
+templateBox.addEventListener('input', () => { showTemplateError(''); refresh(); });
+templateBox.addEventListener('change', () => { showTemplateError(''); refresh(); });
+
+$('month-picker').addEventListener('click', (event) => {
+  const chip = event.target.closest('[data-month]');
+  if (!chip) return;
+  setMonthOpen(chip.dataset.month, !state.months.has(chip.dataset.month));
+  refresh();
+});
+
+form.querySelectorAll('[data-preset]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const count = Number(button.dataset.preset);
+    MONTH_OPTIONS.forEach((key, index) => setMonthOpen(key, index < count));
+    refresh();
+  });
+});
+
+$('month-tabs').addEventListener('click', (event) => {
+  const chip = event.target.closest('[data-view]');
+  if (!chip) return;
+  state.view = chip.dataset.view;
+  ensurePreviewDay();
+  refresh();
+});
+
+function moveMonth(step) {
+  const open = openMonths();
+  const next = open[open.indexOf(state.view) + step];
+  if (!next) return;
+  state.view = next;
+  ensurePreviewDay();
+  refresh();
+}
+
+$('mini-prev').addEventListener('click', () => moveMonth(-1));
+$('mini-next').addEventListener('click', () => moveMonth(1));
+
+$('mini-grid').addEventListener('click', (event) => {
+  const cell = event.target.closest('[data-date]');
+  if (!cell || cell.disabled) return;
+  state.previewDay = cell.dataset.date;
+  renderMini();
+  renderPreviewSlots();
+});
+
+$('editor-grid').addEventListener('click', (event) => {
+  const cell = event.target.closest('[data-date]');
+  if (cell && !cell.disabled) openDay(cell.dataset.date);
+});
+
+$('apply-month').addEventListener('click', () => applyTemplateTo([state.view]));
+$('apply-all').addEventListener('click', () => applyTemplateTo(openMonths()));
+
+$('clear-month').addEventListener('click', () => {
+  datesOf(state.view).filter(isEditable).forEach((date) => state.days.delete(toKey(date)));
+  ensurePreviewDay();
+  refresh();
+});
+
+/* ---------- Guardar ---------- */
+function showError(lines) {
+  const box = $('avail-error');
+  box.replaceChildren();
+  lines.forEach((line) => box.append(el('p', '', line)));
+  box.hidden = lines.length === 0;
+  if (lines.length > 0) {
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    box.focus({ preventScroll: true });
+  }
+}
+
+function dayLabel(date) {
+  return `${date.getDate()} de ${monthName(date.getFullYear(), date.getMonth()).toLowerCase()}`;
+}
+
+function findProblems() {
+  const open = openMonths();
+  if (open.length === 0) return { lines: ['Abre al menos un mes para recibir reservas.'], month: null };
+
+  const bad = [];
+  open.forEach((key) => {
+    datesOf(key).forEach((date) => {
+      const entry = state.days.get(toKey(date));
+      if (entry && isEditable(date) && slotsOf(entry).length === 0) bad.push(date);
+    });
+  });
+
+  if (bad.length > 0) {
+    const shown = bad.slice(0, 6).map(dayLabel).join(', ');
+    const more = bad.length > 6 ? ` y ${bad.length - 6} más` : '';
+    return {
+      lines: [
+        `Con turnos de ${formatDuration(state.duration)}, estos días no tienen espacio para ninguno: ${shown}${more}.`,
+        'Amplía su horario, cierra el día o acorta la duración del turno.',
+      ],
+      month: monthKey(bad[0]),
+    };
+  }
+
+  const totalSlots = open.reduce((sum, key) => sum + monthStats(key).slots, 0);
+  if (totalSlots === 0) {
+    return { lines: ['Abre al menos un día con horario para que tus clientes puedan reservar.'], month: null };
+  }
+  return null;
+}
+
+function buildPayload() {
+  const open = openMonths();
+  return {
+    slotMinutes: state.duration,
+    months: open,
+    days: [...state.days.entries()]
+      .filter(([key]) => open.includes(key.slice(0, 7)) && isEditable(fromKey(key)))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, entry]) => ({ date, startTime: entry.start, endTime: entry.end })),
+  };
+}
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const { errors, noDays } = validate();
+  showError([]);
 
-  const daysError = $('days-error');
-  daysError.textContent = noDays ? 'Activa al menos un día para que tus clientes puedan reservar.' : '';
-  daysError.hidden = !noDays;
-
-  showFieldErrors(form, errors);
-  if (noDays) daysBox.querySelector('[data-role="open"]').focus();
-  if (noDays || Object.keys(errors).length > 0) return;
+  const problems = findProblems();
+  if (problems) {
+    if (problems.month) {
+      state.view = problems.month;
+      ensurePreviewDay();
+      refresh();
+    }
+    showError(problems.lines);
+    return;
+  }
 
   const button = $('save-button');
   button.disabled = true;
   button.textContent = 'Guardando…';
   await new Promise((resolve) => setTimeout(resolve, 800)); // simula la API (Fase 3)
 
+  const payload = buildPayload();
+  console.log('Esto es lo que recibirá la API:', payload);
+
   button.disabled = false;
   button.textContent = 'Guardar disponibilidad';
-  $('saved').hidden = false;
-  $('saved').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const saved = $('saved');
+  saved.textContent = `Agenda guardada: ${plural(payload.months.length, 'mes abierto', 'meses abiertos')}, ` +
+    `${plural(payload.days.length, 'día', 'días')} con horario. Las citas que ya tienes no se modifican.`;
+  saved.hidden = false;
+  saved.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 /* ---------- Inicio ---------- */
+$('editor-weekdays').innerHTML = WEEKDAYS.map((day) => `<div>${day}</div>`).join('');
+$('mini-weekdays').innerHTML = WEEKDAYS.map((day) => `<div>${day.charAt(0)}</div>`).join('');
+
+MONTH_OPTIONS.slice(0, DEFAULT_OPEN_MONTHS).forEach((key) => setMonthOpen(key, true));
 refresh();
 $('saved').hidden = true;

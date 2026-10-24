@@ -51,7 +51,7 @@
     <!-- Elegir nuevo horario -->
     <section class="card resched" id="reschedule-panel" aria-labelledby="resched-title" hidden>
       <h2 id="resched-title">Elige tu nuevo horario</h2>
-      <p class="resched__note">No pagas de nuevo. Solo se muestran las horas libres dentro de la vigencia de tu abono.</p>
+      <p class="resched__note" id="resched-note">No pagas de nuevo. Solo se muestran las horas libres dentro de la vigencia de tu abono.</p>
       <div id="resched-days"></div>
       <p class="resched__chosen" id="resched-chosen" aria-live="polite"></p>
       <div class="resched__actions">
@@ -70,7 +70,7 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
       <button class="modal__close" type="button" data-close aria-label="Cerrar">×</button>
       <h2 class="modal__title" id="cancel-title">¿Cancelar tu cita?</h2>
-      <p class="alert alert--warn">Perderás tu abono de <strong id="cancel-deposit"></strong>. Esta acción no se puede deshacer.</p>
+      <p class="alert alert--warn" id="cancel-warning">Perderás tu abono de <strong id="cancel-deposit"></strong>. Esta acción no se puede deshacer.</p>
       <div class="modal__actions">
         <button class="btn btn--danger" type="button" id="btn-confirm-cancel">Sí, cancelar cita</button>
         <button class="btn" type="button" data-close>No, mantener mi cita</button>

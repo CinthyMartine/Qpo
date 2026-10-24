@@ -50,28 +50,25 @@
 
         <!-- Abono -->
         <section class="card">
-          <h2 class="section__title">Abono</h2>
-          <p class="section__lead">Lo pagan tus clientes para asegurar su hora. Ellos no pueden modificar el monto.</p>
-          <div class="form-grid">
-            <div class="field" data-field="deposit">
-              <label class="field__label" for="deposit">Monto del abono (CLP)</label>
-              <input class="field__input" id="deposit" name="deposit" type="text" inputmode="numeric" autocomplete="off" placeholder="15.000">
-              <p class="field__hint">Entre $1.000 y $500.000.</p>
-              <p class="field__error"></p>
-            </div>
-            <div class="field" data-field="depositDays">
-              <label class="field__label" for="depositDays">Vigencia del abono</label>
-              <select class="field__input" id="depositDays" name="depositDays">
-                <option value="" selected disabled>Elige una opción</option>
-                <option value="7">1 semana (7 días)</option>
-                <option value="14">14 días</option>
-                <option value="30">1 mes (30 días)</option>
-              </select>
-              <p class="field__hint">Se cuenta desde la fecha de la cita original.</p>
-              <p class="field__error"></p>
-            </div>
-          </div>
-        </section>
+  <h2 class="section__title">Abono</h2>
+  <p class="section__lead">Lo pagan tus clientes para asegurar su hora. Ellos no pueden modificar el monto.</p>
+
+  <label class="switch">
+    <input class="switch__input" type="checkbox" id="requiresDeposit" name="requiresDeposit" checked>
+    <span class="switch__track" aria-hidden="true"></span>
+    <span>Cobrar abono para reservar</span>
+  </label>
+  <p class="field__hint">Si lo desactivas, tus clientes reservan sin pagar. No habrá abonos que perder ni que devolver.</p>
+
+  <div id="deposit-fields">
+    <div class="field" data-field="deposit">
+      <label class="field__label" for="deposit">Monto del abono (CLP)</label>
+      <input class="field__input" id="deposit" name="deposit" type="text" inputmode="numeric" autocomplete="off" placeholder="15.000">
+      <p class="field__hint">Entre $1.000 y $500.000.</p>
+      <p class="field__error"></p>
+    </div>
+  </div>
+</section>
 
         <!-- Reagendamiento y confirmación -->
         <section class="card">
@@ -103,24 +100,30 @@
               <p class="field__hint">Máximo 24 horas. Si no confirmas a tiempo, el abono se devuelve solo.</p>
               <p class="field__error"></p>
             </div>
+            <div class="field" data-field="rescheduleDays">
+  <label class="field__label" for="rescheduleDays">Plazo para reagendar</label>
+  <select class="field__input" id="rescheduleDays" name="rescheduleDays">
+    <option value="" selected disabled>Elige una opción</option>
+    <option value="7">1 semana (7 días)</option>
+    <option value="14">14 días</option>
+    <option value="30">1 mes (30 días)</option>
+  </select>
+  <p class="field__hint">Se cuenta desde la fecha de la cita original.</p>
+  <p class="field__error"></p>
+</div>
           </div>
         </section>
 
-        <!-- Recordatorio -->
+                <!-- Recordatorios -->
         <section class="card">
-          <h2 class="section__title">Recordatorio</h2>
-          <p class="section__lead">Tu cliente recibe un aviso con tres opciones: Asistiré, Cancelar y Reagendar.</p>
-          <div class="field" data-field="reminderHours">
-            <label class="field__label" for="reminderHours">Anticipación del recordatorio</label>
-            <select class="field__input" id="reminderHours" name="reminderHours">
-              <option value="" selected disabled>Elige una opción</option>
-              <option value="2">2 horas antes</option>
-              <option value="6">6 horas antes</option>
-              <option value="12">12 horas antes</option>
-              <option value="24">1 día antes</option>
-              <option value="48">2 días antes</option>
-            </select>
+          <h2 class="section__title">Recordatorios</h2>
+          <p class="section__lead">Tu cliente recibe cada aviso con tres opciones: Asistiré, Cancelar y Reagendar. Puedes enviar hasta 3, por ejemplo uno unos días antes y otro unas horas antes de la cita.</p>
+
+          <div class="field" data-field="reminders">
+            <ul class="reminders" id="reminders-list"></ul>
             <p class="field__error"></p>
+            <button class="btn btn--sm" type="button" id="add-reminder">Agregar otro recordatorio</button>
+            <p class="field__hint" id="reminders-hint"></p>
           </div>
         </section>
 
@@ -216,16 +219,16 @@
       <!-- Vista previa -->
       <aside class="card policy-preview" aria-labelledby="preview-title">
         <h2 class="preview__title" id="preview-title">Así lo verá tu cliente</h2>
-        <p class="preview__lead">Antes de pagar, el cliente ve el abono y acepta esta política.</p>
+        <p class="preview__lead" id="preview-lead">Antes de pagar, el cliente ve el abono y acepta esta política.</p>
 
-        <div class="deposit">
-          <span class="deposit__amount" id="preview-deposit">—</span>
-          <span class="deposit__note">Abono para reservar tu hora</span>
-        </div>
+<div class="deposit" id="preview-deposit-box">
+  <span class="deposit__amount" id="preview-deposit">—</span>
+  <span class="deposit__note">Abono para reservar tu hora</span>
+</div>
 
         <ul class="preview__list" id="preview-list"></ul>
 
-        <p class="alert preview__note">Cada abono guarda la política que estaba vigente cuando se pagó, así que cambiarla después no afecta reservas anteriores.</p>
+        <p class="alert preview__note">Cada reserva guarda la política que estaba vigente cuando se pagó, así que cambiarla después no afecta reservas anteriores.</p>
       </aside>
     </div>
   </main>
