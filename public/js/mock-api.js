@@ -82,11 +82,16 @@ export function currentProfessional() {
 /* =========================================================
    Autenticación (docs/api.md, sección 3)
    ========================================================= */
-export async function register({ businessName, email, password, slug }) {
+export async function register({ businessName, service, email, password, slug }) {
   await wait();
   const data = load();
   const cleanEmail = String(email).trim().toLowerCase();
-
+  const cleanService = String(service || '').trim();
+  if (cleanService.length < 3 || cleanService.length > 40) {
+    fail(400, 'VALIDATION', 'Revisa los datos ingresados.', {
+      service: 'Escribe tu rubro, por ejemplo "Tatuajes" o "Peluquería".',
+    });
+  }
   if (data.professionals.some((item) => item.email === cleanEmail)) {
     fail(409, 'EMAIL_TAKEN', 'Ese correo ya tiene una cuenta.', {
       email: 'Ese correo ya tiene una cuenta. Inicia sesión o usa otro.',
@@ -101,7 +106,7 @@ export async function register({ businessName, email, password, slug }) {
   const professional = {
     id: data.nextId++,
     businessName: String(businessName).trim(),
-    service: '',
+        service: cleanService,
     email: cleanEmail,
     password,
     slug,
