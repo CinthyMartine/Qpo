@@ -151,16 +151,47 @@ export async function me() {
   };
 }
 
-// Siempre responde lo mismo, exista o no el correo
-export async function forgotPassword() {
+// Siempre responde lo mismo, exista o no el correo (no revela qué correos están registrados).
+// Simulación: como no hay correo, el enlace se muestra en la consola del navegador.
+const RESET_MINUTES = 60;
+
+export async function forgotPassword(email) {
   await wait();
+  const data = load();
+  const professional = data.professionals.find((item) => item.email === String(email).trim().toLowerCase());
+
+  if (professional) {
+    const token = `reset-${professional.id}-${Date.now()}`;
+    data.resetTokens = data.resetTokens || {};
+    data.resetTokens[token] = {
+      professionalId: professional.id,
+      expiresAt: new Date(Date.now() + RESET_MINUTES * 60000).toISOString(),
+      used: false,
+    };
+    save();
+    console.info(`[Simulación] Enlace del correo: ${window.location.origin}/profesional/restablecer.html?token=${token}`);
+  }
   return { ok: true };
 }
 
 export async function resetPassword({ token, password }) {
   await wait();
-  if (!token) fail(410, 'LINK_EXPIRED', 'Este enlace ya no es válido. Pide uno nuevo.');
-  if (!password) fail(400, 'VALIDATION', 'Revisa los datos ingresados.', { password: 'Escribe tu nueva contraseña.' });
+  const data = load();
+  const entry = data.resetTokens?.[token];
+
+  if (!entry || entry.used || new Date(entry.expiresAt) < new Date()) {
+    fail(410, 'LINK_EXPIRED', 'Este enlace ya no es válido. Pide uno nuevo.');
+  }
+  if (!password || password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    fail(400, 'VALIDATION', 'Revisa los datos ingresados.', {
+      password: 'Usa al menos 8 caracteres, con letras y números.',
+    });
+  }
+
+  const professional = data.professionals.find((item) => item.id === entry.professionalId);
+  professional.password = password; // el servidor real la guardará con bcrypt
+  entry.used = true;
+  save();
   return { ok: true };
 }
 

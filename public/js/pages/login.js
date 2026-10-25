@@ -16,7 +16,7 @@ const recoveryError = $('recovery-error');
 function nextPage() {
   const next = new URLSearchParams(window.location.search).get('next');
   const isProPage = /^\/profesional\/[a-z-]+\.html$/.test(next || '');
-  const isAuthPage = /\/(login|registro)\.html$/.test(next || '');
+    const isAuthPage = /\/(login|registro|restablecer)\.html$/.test(next || '');
   return isProPage && !isAuthPage ? next : '/profesional/panel.html';
 }
 

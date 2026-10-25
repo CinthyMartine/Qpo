@@ -66,7 +66,7 @@ function requestMock(name, args) {
 function goToLogin() {
   const here = window.location.pathname;
   const isProArea = here.startsWith('/profesional/');
-  const isAuthPage = /\/(login|registro)\.html$/.test(here);
+    const isAuthPage = /\/(login|registro|restablecer)\.html$/.test(here);
   if (isProArea && !isAuthPage) {
     window.location.href = `/profesional/login.html?next=${encodeURIComponent(here)}`;
   }
