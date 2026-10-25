@@ -1,26 +1,12 @@
 // Qupo · Página pública de reservas
-import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey } from '../calendar.js';
-import { formatMoney, normalizeWhatsapp, isEmail, renderSummary, policyLines } from '../ui.js';
+import { booking } from '../api.js';
+import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey, nowInChile } from '../calendar.js';
+import { formatMoney, normalizeWhatsapp, isEmail, renderSummary, policyLines, showApiError, setBusy } from '../ui.js';
 
-/* Datos de ejemplo (se reemplazan por la API en la Fase 3) */
-const PROFESSIONAL = {
-  name: 'Estudio de ejemplo',
-  service: 'Tatuaje',
-  address: 'Av. Providencia 1234, Santiago',
-  deposit: 15000,
-  policy: { requiresDeposit: true, reschedules: 1, rescheduleDays: 14, confirmHours: 24 },
-};
-const SLOT_TIMES = ['10:00', '11:30', '14:00', '15:30', '17:00'];
-const MAX_MONTHS_AHEAD = 2;
-const booked = new Set(); // horas "reservadas" durante esta sesión de prueba
+const MAX_MONTHS_AHEAD = 5;                 // el mes actual y los 5 siguientes
+const MAX_REFERENCE_BYTES = 5 * 1024 * 1024;
 
-/* Estado  */
-const now = new Date();
-const view = { year: now.getFullYear(), month: now.getMonth() };
-let selected = null; // { date, time }
-let customer = null; // datos del formulario
-
-/* Elementos */
+/* ---------- Elementos ---------- */
 const $ = (id) => document.getElementById(id);
 const grid = $('calendar-grid');
 const prevButton = $('prev-month');
@@ -28,62 +14,120 @@ const nextButton = $('next-month');
 const modal = $('booking-modal');
 const detailsForm = $('step-details');
 const paymentForm = $('step-payment');
+const pageError = $('page-error');
+const bookingError = $('booking-error');
 
-/* Horas disponibles de un día */
-// Devuelve null si el día no tiene horas (pasado o domingo).
-function getSlots(date) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  if (date <= today || date.getDay() === 0) return null;
-
-  return SLOT_TIMES.map((time, index) => ({
-    time,
-    busy: (date.getDate() + index) % 4 === 0 || booked.has(`${toKey(date)} ${time}`),
-  }));
+// Crea un elemento. El texto siempre va como textContent (nunca como HTML).
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
 }
 
-/* Calendario */
-function renderCell(date) {
-  if (!date) return '<div class="cal__cell cal__cell--empty"></div>';
+/* ---------- Enlace del profesional ---------- */
+// La dirección pública será qupo.cl/{slug}.
+// Mientras el servidor no tenga esa ruta, la página se abre con reservar.html?slug=...
+function readSlug() {
+  const fromQuery = new URLSearchParams(window.location.search).get('slug');
+  if (fromQuery) return fromQuery;
+  const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
+  return path && path !== 'reservar.html' ? path : '';
+}
 
-  const head = `<div class="cal__day">${date.getDate()} <span class="cal__dayname">${weekdayName(date)}</span></div>`;
-  const slots = getSlots(date);
-  if (!slots) {
-    return `<div class="cal__cell cal__cell--off">${head}<p class="cal__closed">Sin horas</p></div>`;
-  }
+/* ---------- Estado ---------- */
+const slug = readSlug();
+let professional = null;          // datos públicos del profesional (incluye su política)
+const monthCache = new Map();     // "2026-11" -> Map("2026-11-05" -> [{ time, available }])
+let selected = null;              // { date, time, holdId, expiresAt }
+let customer = null;              // datos del formulario
+
+const today = nowInChile();
+const view = { year: today.getFullYear(), month: today.getMonth() };
+
+const monthKey = () => `${view.year}-${String(view.month + 1).padStart(2, '0')}`;
+const monthsFromNow = () => (view.year - today.getFullYear()) * 12 + view.month - today.getMonth();
+
+/* ---------- Avisos ---------- */
+function showPageError(error) {
+  pageError.textContent = error.message;
+  pageError.hidden = false;
+  pageError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function showNotFound() {
+  $('professional').hidden = true;
+  $('calendar-section').hidden = true;
+  $('intro-text').hidden = true;
+  $('not-found').hidden = false;
+}
+
+/* ---------- Calendario ---------- */
+function renderCell(date, daySlots) {
+  if (!date) return el('div', 'cal__cell cal__cell--empty');
 
   const key = toKey(date);
-  const tickets = slots.map((slot) => {
+  const cell = el('div', 'cal__cell');
+  const head = el('div', 'cal__day', `${date.getDate()} `);
+  head.append(el('span', 'cal__dayname', weekdayName(date)));
+
+  const slots = daySlots?.get(key) || [];
+  if (slots.length === 0) {
+    cell.classList.add('cal__cell--off');
+    cell.append(head, el('p', 'cal__closed', daySlots ? 'Sin horas' : 'Cargando…'));
+    return cell;
+  }
+
+  const box = el('div', 'cal__slots');
+  slots.forEach((slot) => {
     const isSelected = selected && toKey(selected.date) === key && selected.time === slot.time;
-    const state = slot.busy ? ' ticket--busy' : isSelected ? ' ticket--selected' : '';
-    return `<button type="button" class="ticket${state}" data-date="${key}" data-time="${slot.time}"${slot.busy ? ' disabled' : ''}>
-      <span class="ticket__time">${slot.time}</span>
-      <span class="ticket__meta">${slot.busy ? 'Ocupada' : 'Libre'}</span>
-    </button>`;
-  }).join('');
+    const state = !slot.available ? ' ticket--busy' : isSelected ? ' ticket--selected' : '';
+    const ticket = el('button', `ticket${state}`);
+    ticket.type = 'button';
+    ticket.dataset.date = key;
+    ticket.dataset.time = slot.time;
+    ticket.disabled = !slot.available;
+    ticket.append(el('span', 'ticket__time', slot.time), el('span', 'ticket__meta', slot.available ? 'Libre' : 'Ocupada'));
+    box.append(ticket);
+  });
 
-  return `<div class="cal__cell">${head}<div class="cal__slots">${tickets}</div></div>`;
-}
-
-function monthsFromNow() {
-  return (view.year - now.getFullYear()) * 12 + view.month - now.getMonth();
+  cell.append(head, box);
+  return cell;
 }
 
 function renderCalendar() {
-  $('calendar-title').innerHTML = `${monthName(view.year, view.month)} <span>${view.year}</span>`;
-  grid.innerHTML = buildMonth(view.year, view.month).map(renderCell).join('');
+  $('calendar-title').replaceChildren(`${monthName(view.year, view.month)} `, el('span', '', String(view.year)));
+  const daySlots = monthCache.get(monthKey());
+  grid.replaceChildren(...buildMonth(view.year, view.month).map((date) => renderCell(date, daySlots)));
   prevButton.disabled = monthsFromNow() <= 0;
   nextButton.disabled = monthsFromNow() >= MAX_MONTHS_AHEAD;
+}
+
+// Pide a la API las horas del mes visible (o usa las que ya tiene)
+async function loadMonth({ force = false } = {}) {
+  const key = monthKey();
+  if (force) monthCache.delete(key);
+  renderCalendar();
+  if (monthCache.has(key)) return;
+
+  try {
+    const { days } = await booking.slots(slug, key);
+    monthCache.set(key, new Map(days.map((day) => [day.date, day.slots])));
+  } catch (error) {
+    showPageError(error);
+    return;
+  }
+  if (key === monthKey()) renderCalendar();
 }
 
 function changeMonth(step) {
   view.month += step;
   if (view.month < 0) { view.month = 11; view.year -= 1; }
   if (view.month > 11) { view.month = 0; view.year += 1; }
-  renderCalendar();
+  loadMonth();
 }
 
-/* Ventana de reserva */
+/* ---------- Ventana de reserva ---------- */
 function showStep(id) {
   ['step-details', 'step-payment', 'step-done'].forEach((step) => {
     $(step).hidden = step !== id;
@@ -95,9 +139,10 @@ function whenText() {
 }
 
 function openModal() {
-  document.querySelectorAll('[data-when]').forEach((el) => { el.textContent = whenText(); });
+  document.querySelectorAll('[data-when]').forEach((node) => { node.textContent = whenText(); });
   detailsForm.reset();
   showErrors({});
+  bookingError.hidden = true;
   showStep('step-details');
   modal.hidden = false;
   document.body.classList.add('is-locked');
@@ -105,23 +150,29 @@ function openModal() {
 }
 
 function closeModal() {
+  const wasBooked = !$('step-done').hidden;
   modal.hidden = true;
   document.body.classList.remove('is-locked');
   selected = null;
-  renderCalendar();
+  customer = null;
+  // Si se reservó, la hora ya está ocupada: se vuelve a pedir el mes
+  loadMonth({ force: wasBooked });
   $('calendar-title').focus();
 }
 
-/* Paso 1: validar datos */
+/* ---------- Paso 1: datos del cliente ---------- */
 function validateDetails() {
   const form = detailsForm.elements;
   const errors = {};
   const whatsapp = normalizeWhatsapp(form.whatsapp.value);
+  const reference = form.reference.files[0];
 
   if (form.fullName.value.trim().length < 3) errors.fullName = 'Escribe tu nombre y apellido.';
   if (!whatsapp) errors.whatsapp = 'Escribe un número válido, por ejemplo +56 9 1234 5678.';
   if (!isEmail(form.email.value)) errors.email = 'Escribe un correo válido.';
   if (form.detail.value.trim().length < 10) errors.detail = 'Cuéntanos un poco más sobre lo que quieres.';
+  if (reference && !reference.type.startsWith('image/')) errors.reference = 'El archivo debe ser una imagen.';
+  else if (reference && reference.size > MAX_REFERENCE_BYTES) errors.reference = 'La imagen pesa más de 5 MB.';
 
   return { errors, whatsapp };
 }
@@ -145,27 +196,31 @@ detailsForm.addEventListener('submit', (event) => {
   }
 
   const data = new FormData(detailsForm);
+  const reference = detailsForm.elements.reference.files[0];
   customer = {
     fullName: data.get('fullName').trim(),
     whatsapp,
     email: data.get('email').trim(),
+    instagram: data.get('instagram').trim(),
     channel: data.get('channel'),
+    detail: data.get('detail').trim(),
+    reference: reference && reference.size > 0 ? reference : null,
   };
   renderPayment();
   showStep('step-payment');
 });
 
-/* Paso 2: abono y política */
+/* ---------- Paso 2: abono y política ---------- */
 function renderPayment() {
-  const { requiresDeposit } = PROFESSIONAL.policy;
-  $('payment-title').textContent = requiresDeposit ? 'Revisa y paga tu abono' : 'Revisa y confirma tu reserva';
-  $('deposit-box').hidden = !requiresDeposit;
-  $('pay-button').textContent = requiresDeposit ? 'Pagar abono' : 'Reservar hora';
-  $('deposit-amount').textContent = formatMoney(PROFESSIONAL.deposit);
-  $('policy-list').innerHTML = policyLines(PROFESSIONAL.policy)
-    .map((text) => `<li>${text}</li>`).join('');
+  const { policy } = professional;
+  $('payment-title').textContent = policy.requiresDeposit ? 'Revisa y paga tu abono' : 'Revisa y confirma tu reserva';
+  $('deposit-box').hidden = !policy.requiresDeposit;
+  $('pay-button').textContent = policy.requiresDeposit ? 'Pagar abono' : 'Reservar hora';
+  $('deposit-amount').textContent = policy.deposit ? formatMoney(policy.deposit) : '';
+  $('policy-list').replaceChildren(...policyLines(policy).map((text) => el('li', '', text)));
   $('policy-accept').checked = false;
   $('policy-error').textContent = '';
+  bookingError.hidden = true;
 }
 
 paymentForm.addEventListener('submit', async (event) => {
@@ -174,48 +229,80 @@ paymentForm.addEventListener('submit', async (event) => {
     $('policy-error').textContent = 'Debes aceptar la política para continuar.';
     return;
   }
+  $('policy-error').textContent = '';
+  bookingError.hidden = true;
 
-    const { requiresDeposit } = PROFESSIONAL.policy;
+  // Los datos se envían como formulario porque pueden incluir una imagen
+  const body = new FormData();
+  body.append('holdId', selected.holdId);
+  body.append('fullName', customer.fullName);
+  body.append('whatsapp', customer.whatsapp);
+  body.append('email', customer.email);
+  body.append('instagram', customer.instagram);
+  body.append('channel', customer.channel);
+  body.append('detail', customer.detail);
+  if (customer.reference) body.append('reference', customer.reference);
+  body.append('acceptedPolicy', 'true');
+
+  const { requiresDeposit } = professional.policy;
   const payButton = $('pay-button');
-  payButton.disabled = true;
-  payButton.textContent = requiresDeposit ? 'Procesando pago…' : 'Reservando…';
-  await new Promise((resolve) => setTimeout(resolve, 900)); // simula la pasarela (Fase 4)
+  setBusy(payButton, true, requiresDeposit ? 'Procesando pago…' : 'Reservando…');
 
-  booked.add(`${toKey(selected.date)} ${selected.time}`);
-  renderDone();
-  showStep('step-done');
-  payButton.disabled = false;
-  payButton.textContent = requiresDeposit ? 'Pagar abono' : 'Reservar hora';
+  try {
+    const { paymentUrl } = await booking.create(slug, body);
+    if (paymentUrl) {
+      // Con el backend real: se va a la pasarela, que luego vuelve a la pantalla de retorno
+      window.location.href = paymentUrl;
+      return;
+    }
+    renderDone();
+    showStep('step-done');
+  } catch (error) {
+    showApiError(null, error, bookingError);
+  } finally {
+    setBusy(payButton, false);
+  }
 });
 
 $('back-button').addEventListener('click', () => showStep('step-details'));
 
-/* Paso 3: confirmación*/
-
+/* ---------- Paso 3: confirmación ---------- */
 function renderDone() {
-  const { requiresDeposit, confirmHours } = PROFESSIONAL.policy;
+  const { requiresDeposit, deposit, confirmHours } = professional.policy;
   renderSummary($('done-summary'), [
     ['Fecha y hora', whenText()],
     ['A nombre de', customer.fullName],
     ['Avisos por', customer.channel === 'whatsapp' ? `WhatsApp (${customer.whatsapp})` : `Correo (${customer.email})`],
-    ...(requiresDeposit ? [['Abono pagado', formatMoney(PROFESSIONAL.deposit)]] : []),
+    ...(requiresDeposit ? [['Abono pagado', formatMoney(deposit)]] : []),
   ]);
-  $('next-steps').innerHTML = [
-    `El profesional confirma tu hora en un máximo de ${confirmHours} horas.`,
+  $('next-steps').replaceChildren(...[
+    `El profesional confirma tu hora en un máximo de ${confirmHours} ${confirmHours === 1 ? 'hora' : 'horas'}.`,
     'Cuando la confirme, recibirás los detalles de la cita y un botón para agregarla a tu calendario.',
     requiresDeposit
       ? 'Si no la confirma a tiempo, te devolvemos el abono automáticamente.'
       : 'Si no la confirma a tiempo, la reserva se cancela y te avisamos.',
-  ].map((text) => `<li>${text}</li>`).join('');
+  ].map((text) => el('li', '', text)));
 }
 
-/* Eventos */
-grid.addEventListener('click', (event) => {
+/* ---------- Eventos ---------- */
+// Al elegir una hora, se bloquea unos minutos mientras la persona completa la reserva
+grid.addEventListener('click', async (event) => {
   const button = event.target.closest('.ticket');
   if (!button || button.disabled) return;
-  selected = { date: fromKey(button.dataset.date), time: button.dataset.time };
-  renderCalendar();
-  openModal();
+
+  pageError.hidden = true;
+  grid.querySelectorAll('.ticket').forEach((ticket) => { ticket.disabled = true; });
+  button.classList.add('ticket--selected');
+
+  try {
+    const { holdId, expiresAt } = await booking.hold(slug, { date: button.dataset.date, time: button.dataset.time });
+    selected = { date: fromKey(button.dataset.date), time: button.dataset.time, holdId, expiresAt };
+    renderCalendar();
+    openModal();
+  } catch (error) {
+    showPageError(error);
+    loadMonth({ force: true }); // la hora pudo ser tomada por otra persona
+  }
 });
 
 prevButton.addEventListener('click', () => changeMonth(-1));
@@ -227,13 +314,38 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !modal.hidden) closeModal();
 });
 
-/* Inicio */
-$('professional').innerHTML = `
-  <span class="pro__name">${PROFESSIONAL.name}</span>
-  <span class="pro__meta">${PROFESSIONAL.service}</span>
-  <span class="pro__meta">${PROFESSIONAL.address}</span>`;
-$('calendar-weekdays').innerHTML = WEEKDAYS.map((day) => `<div>${day}</div>`).join('');
-$('intro-text').textContent = PROFESSIONAL.policy.requiresDeposit
-  ? 'Elige un día y una hora disponibles. Para asegurar tu hora pagas un abono, que define el profesional.'
-  : 'Elige un día y una hora disponibles. Esta reserva no requiere abono.';
-renderCalendar();
+/* ---------- Inicio ---------- */
+function renderProfessional() {
+  const box = $('professional');
+  box.replaceChildren(el('span', 'pro__name', professional.businessName));
+  if (professional.service) box.append(el('span', 'pro__meta', professional.service));
+  box.append(el('span', 'pro__meta', professional.policy.address));
+}
+
+async function init() {
+  $('calendar-weekdays').innerHTML = WEEKDAYS.map((day) => `<div>${day}</div>`).join('');
+
+  if (!slug) {
+    showNotFound();
+    return;
+  }
+
+  try {
+    professional = await booking.professional(slug);
+  } catch (error) {
+    if (error.status === 404) showNotFound();
+    else showPageError(error);
+    return;
+  }
+
+  document.title = `Reserva con ${professional.businessName} · Qupo`;
+  renderProfessional();
+  $('intro-text').textContent = professional.policy.requiresDeposit
+    ? 'Elige un día y una hora disponibles. Para asegurar tu hora pagas un abono, que define el profesional.'
+    : 'Elige un día y una hora disponibles. Esta reserva no requiere abono.';
+  if (professional.policy.formGuide) $('detail').placeholder = professional.policy.formGuide;
+
+  loadMonth();
+}
+
+init();

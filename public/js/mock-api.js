@@ -5,7 +5,7 @@
 //
 // Para borrar los datos de prueba, escribe en la consola del navegador:
 //   localStorage.removeItem('qupo-mock')
-import { toKey, toChileDate } from './calendar.js';
+import { toKey, toChileDate, buildSlots } from './calendar.js';
 const STORAGE_KEY = 'qupo-mock';
 const DELAY_MS = 600; // espera simulada de cada respuesta
 
@@ -498,4 +498,173 @@ export async function refundAppointment(id, reason) {
   if (appointment.deposit?.status !== 'lost') fail(409, 'INVALID_STATE', 'Este abono no se puede devolver.');
   refundDeposit(appointment, reason);
   return respond(list, appointment);
+}
+
+/* =========================================================
+   Página pública de reservas (docs/api.md, sección 5)
+   ========================================================= */
+const HOLD_MINUTES = 10;
+const FREE_STATUSES = ['cancelled_client', 'cancelled_pro', 'rejected', 'expired']; // dejan la hora libre
+const MAX_REFERENCE_BYTES = 5 * 1024 * 1024;
+const MAX_STORED_REFERENCE_BYTES = 1024 * 1024; // límite de la simulación (el navegador guarda poco)
+
+// Profesional publicado (con política), buscado por su enlace
+function findPublished(slug) {
+  const professional = load().professionals.find((item) => item.slug === slug);
+  if (!professional || !professional.policy) {
+    fail(404, 'NOT_FOUND', 'Esta página de reservas no existe o aún no está publicada.');
+  }
+  return professional;
+}
+
+// Horas ocupadas: citas activas y bloqueos vigentes. Formato "2026-11-05 10:00"
+function busySlots(professional) {
+  const data = load();
+  data.holds = (data.holds || []).filter((hold) => new Date(hold.expiresAt) > new Date());
+
+  const busy = new Set();
+  appointmentsOf(professional)
+    .filter((item) => !FREE_STATUSES.includes(item.status))
+    .forEach((item) => {
+      const start = toChileDate(item.start);
+      busy.add(`${toKey(start)} ${start.toTimeString().slice(0, 5)}`);
+    });
+  data.holds
+    .filter((hold) => hold.professionalId === professional.id)
+    .forEach((hold) => busy.add(`${hold.date} ${hold.time}`));
+  return busy;
+}
+
+// Turnos de un mes: solo días abiertos, desde mañana
+function slotsFor(professional, month) {
+  const availability = professional.availability;
+  if (!availability || !availability.months.includes(month)) return [];
+
+  const todayKey = toKey(toChileDate(new Date()));
+  const busy = busySlots(professional);
+
+  return availability.days
+    .filter((day) => day.date.startsWith(month) && day.date > todayKey)
+    .map((day) => ({
+      date: day.date,
+      slots: buildSlots(day.startTime, day.endTime, availability.slotMinutes)
+        .map((time) => ({ time, available: !busy.has(`${day.date} ${time}`) })),
+    }));
+}
+
+export async function getPublicProfessional(slug) {
+  await wait();
+  const professional = findPublished(slug);
+  const { policy } = professional;
+
+  // Solo datos públicos: nada de correo, contraseña ni datos internos
+  return {
+    businessName: professional.businessName,
+    service: professional.service,
+    slotMinutes: professional.availability?.slotMinutes ?? 60,
+    policy: {
+      requiresDeposit: policy.requiresDeposit,
+      deposit: policy.deposit,
+      reschedules: policy.reschedules,
+      rescheduleDays: policy.rescheduleDays,
+      confirmHours: policy.confirmHours,
+      reminders: policy.reminders,
+      address: policy.address,
+      formGuide: policy.formGuide,
+    },
+  };
+}
+
+export async function getPublicSlots(slug, month) {
+  await wait();
+  return { month, days: slotsFor(findPublished(slug), month) };
+}
+
+export async function createHold(slug, { date, time }) {
+  await wait();
+  const professional = findPublished(slug);
+  const data = load();
+
+  // En la simulación hay un solo visitante: elegir otra hora libera la anterior
+  data.holds = [];
+
+  const slot = slotsFor(professional, date.slice(0, 7))
+    .find((day) => day.date === date)?.slots
+    .find((item) => item.time === time);
+  if (!slot || !slot.available) fail(409, 'SLOT_TAKEN', 'Esa hora ya no está disponible. Elige otra.');
+
+  const hold = {
+    id: `hold-${Date.now()}`,
+    professionalId: professional.id,
+    date,
+    time,
+    expiresAt: new Date(Date.now() + HOLD_MINUTES * 60000).toISOString(),
+  };
+  data.holds.push(hold);
+  save();
+  return { holdId: hold.id, expiresAt: hold.expiresAt };
+}
+
+export async function createAppointment(slug, formData) {
+  await wait();
+  const professional = findPublished(slug);
+  const { policy } = professional;
+  const data = load();
+  const text = (name) => String(formData.get(name) || '').trim();
+
+  const hold = (data.holds || []).find((item) => item.id === text('holdId') && item.professionalId === professional.id);
+  if (!hold || new Date(hold.expiresAt) < new Date()) {
+    fail(410, 'HOLD_EXPIRED', 'Se acabó el tiempo para reservar esta hora. Elige una hora de nuevo.');
+  }
+  if (text('acceptedPolicy') !== 'true') fail(400, 'VALIDATION', 'Debes aceptar la política para continuar.');
+
+  const reference = formData.get('reference');
+  let referenceUrl = null;
+  if (reference instanceof File && reference.size > 0) {
+    if (!reference.type.startsWith('image/') || reference.size > MAX_REFERENCE_BYTES) {
+      fail(400, 'VALIDATION', 'La imagen debe ser una foto de máximo 5 MB.');
+    }
+    // Las imágenes grandes no caben en el navegador: en la simulación se reemplazan por una de ejemplo
+    referenceUrl = reference.size <= MAX_STORED_REFERENCE_BYTES
+      ? await readAsDataUrl(reference)
+      : 'https://placehold.co/600x400?text=Imagen+adjunta';
+  }
+
+  // Simulación: la hora se interpreta en la zona del navegador (Chile).
+  // El servidor real la convertirá desde America/Santiago a UTC.
+  const [year, month, day] = hold.date.split('-').map(Number);
+  const [hours, minutes] = hold.time.split(':').map(Number);
+  const start = new Date(year, month - 1, day, hours, minutes).toISOString();
+  const now = new Date();
+
+  const list = appointmentsOf(professional);
+  const appointment = {
+    id: list.reduce((max, item) => Math.max(max, item.id), 0) + 1,
+    start,
+    status: 'awaiting', // sin pasarela simulada: el pago se da por aprobado
+    customer: {
+      fullName: text('fullName'),
+      whatsapp: text('whatsapp'),
+      email: text('email'),
+      instagram: text('instagram'),
+      channel: text('channel') === 'email' ? 'email' : 'whatsapp',
+    },
+    detail: text('detail'),
+    referenceUrl,
+    paidAt: now.toISOString(),
+    confirmDeadline: new Date(now.getTime() + policy.confirmHours * 3600000).toISOString(),
+    reschedulesUsed: 0,
+    reschedulesLeft: policy.reschedules,
+    deposit: policy.requiresDeposit
+      ? { amount: policy.deposit, status: 'active', refundedAt: null, refundReason: '' }
+      : null,
+    policySnapshot: clone(policy), // la política vigente al reservar
+  };
+
+  list.push(appointment);
+  data.holds = data.holds.filter((item) => item.id !== hold.id);
+  save();
+
+  // El servidor real devolverá la dirección de la pasarela; aquí no hay pasarela
+  return { appointmentId: appointment.id, paymentUrl: null };
 }
