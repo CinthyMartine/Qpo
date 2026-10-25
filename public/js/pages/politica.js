@@ -1,5 +1,6 @@
 // Qupo · Política de reserva del profesional
-import { auth, policy as policyApi } from '../api.js';
+import { policy as policyApi } from '../api.js';
+import { getSession, setupProfessionalPage } from '../session.js';
 import { formatMoney, policyLines, showFieldErrors, showApiError, setBusy, formatLead, describeReminders } from '../ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -390,7 +391,7 @@ async function init() {
 
   let published = false;
   try {
-    const [session, policy] = await Promise.all([auth.me(), loadPolicy()]);
+        const [session, policy] = await Promise.all([getSession(), loadPolicy()]);
     slug = session.professional.slug;
     published = session.published;
     if (policy) fillForm(policy);
@@ -403,4 +404,5 @@ async function init() {
   renderPreview();
 }
 
+setupProfessionalPage();
 init();

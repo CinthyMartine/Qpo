@@ -2,7 +2,7 @@
 import { appointments as appointmentsApi, policy as policyApi } from '../api.js';
 import { WEEKDAYS, buildMonth, monthName, formatLong, toKey, fromKey, toChileDate, nowInChile } from '../calendar.js';
 import { formatMoney, showFieldErrors, showApiError, setBusy } from '../ui.js';
-
+import { setupProfessionalPage } from '../session.js';
 /* ---------- Textos y estilos de cada estado ---------- */
 const STATUS = {
   awaiting: ['badge badge--pending', 'En espera de confirmación'],
@@ -632,4 +632,5 @@ async function init() {
   await loadMonth();
 }
 
+setupProfessionalPage();
 init();

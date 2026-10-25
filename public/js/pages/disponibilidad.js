@@ -2,7 +2,7 @@
 import { availability as availabilityApi } from '../api.js';
 import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey, buildSlots, timeToMinutes } from '../calendar.js';
 import { formatDuration, setBusy } from '../ui.js';
-
+import { setupProfessionalPage } from '../session.js';
 const $ = (id) => document.getElementById(id);
 
 // Crea un elemento. El texto siempre va como textContent (nunca como HTML).
@@ -723,4 +723,5 @@ async function init() {
   refresh();
 }
 
+setupProfessionalPage();
 init();

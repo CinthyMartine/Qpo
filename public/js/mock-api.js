@@ -140,6 +140,7 @@ export async function me() {
   return {
     professional: toPublic(professional),
     hasPolicy: Boolean(professional.policy),
+    hasAvailability: Boolean(professional.availability),
     published: Boolean(professional.policy),
   };
 }
