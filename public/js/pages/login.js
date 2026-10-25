@@ -1,5 +1,6 @@
 // Qupo · Inicio de sesión del profesional
-import { isEmail, showFieldErrors, setupPasswordToggles } from '../ui.js';
+import { auth } from '../api.js';
+import { isEmail, showFieldErrors, showApiError, setBusy, setupPasswordToggles } from '../ui.js';
 
 setupPasswordToggles();
 
@@ -8,21 +9,21 @@ const form = $('login-form');
 const formError = $('form-error');
 const modal = $('recovery-modal');
 const recoveryForm = $('recovery-form');
+const recoveryError = $('recovery-error');
 
-function showFormError(message) {
-  formError.textContent = message;
-  formError.hidden = !message;
-}
-
-// Para revisar el diseño del error: /profesional/login.html?error=credenciales
-if (new URLSearchParams(window.location.search).get('error') === 'credenciales') {
-  showFormError('Correo o contraseña incorrectos. Revisa tus datos e inténtalo de nuevo.');
+// Página a la que se vuelve después de entrar.
+// Solo se aceptan páginas del área del profesional, para no redirigir a sitios externos.
+function nextPage() {
+  const next = new URLSearchParams(window.location.search).get('next');
+  const isProPage = /^\/profesional\/[a-z-]+\.html$/.test(next || '');
+  const isAuthPage = /\/(login|registro)\.html$/.test(next || '');
+  return isProPage && !isAuthPage ? next : '/profesional/panel.html';
 }
 
 /* ---------- Iniciar sesión ---------- */
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  showFormError('');
+  formError.hidden = true;
 
   const errors = {};
   if (!isEmail(form.elements.email.value)) errors.email = 'Escribe un correo válido.';
@@ -31,18 +32,26 @@ form.addEventListener('submit', async (event) => {
   if (Object.keys(errors).length > 0) return;
 
   const button = $('login-button');
-  button.disabled = true;
-  button.textContent = 'Entrando…';
-  await new Promise((resolve) => setTimeout(resolve, 700)); // simula la API (Fase 3)
+  setBusy(button, true, 'Entrando…');
 
-  form.hidden = true;
-  $('login-done').hidden = false;
+  try {
+    await auth.login({
+      email: form.elements.email.value.trim(),
+      password: form.elements.password.value,
+    });
+    window.location.replace(nextPage());
+  } catch (error) {
+    // Correo o contraseña incorrectos: un solo mensaje general (no revela qué correos existen)
+    showApiError(null, error, formError);
+    setBusy(button, false);
+  }
 });
 
 /* ---------- Recuperar contraseña ---------- */
 function openModal() {
   recoveryForm.reset();
   showFieldErrors(recoveryForm, {});
+  recoveryError.hidden = true;
   recoveryForm.hidden = false;
   $('recovery-done').hidden = true;
   modal.hidden = false;
@@ -63,14 +72,27 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !modal.hidden) closeModal();
 });
 
-recoveryForm.addEventListener('submit', (event) => {
+recoveryForm.addEventListener('submit', async (event) => {
   event.preventDefault();
+  recoveryError.hidden = true;
+
+  const email = recoveryForm.elements.recoveryEmail.value;
   const errors = {};
-  if (!isEmail(recoveryForm.elements.recoveryEmail.value)) errors.recoveryEmail = 'Escribe un correo válido.';
+  if (!isEmail(email)) errors.recoveryEmail = 'Escribe un correo válido.';
   showFieldErrors(recoveryForm, errors);
   if (Object.keys(errors).length > 0) return;
 
-  // La respuesta es la misma exista o no la cuenta (así no se filtran correos registrados)
-  recoveryForm.hidden = true;
-  $('recovery-done').hidden = false;
+  const button = $('recovery-button');
+  setBusy(button, true, 'Enviando…');
+
+  try {
+    // La respuesta es la misma exista o no la cuenta (así no se filtran correos registrados)
+    await auth.forgotPassword(email.trim());
+    recoveryForm.hidden = true;
+    $('recovery-done').hidden = false;
+  } catch (error) {
+    showApiError(null, error, recoveryError);
+  } finally {
+    setBusy(button, false);
+  }
 });
