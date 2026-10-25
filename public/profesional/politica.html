@@ -105,16 +105,27 @@
               <p class="field__error"></p>
             </div>
             <div class="field" data-field="rescheduleDays">
-  <label class="field__label" for="rescheduleDays">Plazo para reagendar</label>
-  <select class="field__input" id="rescheduleDays" name="rescheduleDays">
-    <option value="" selected disabled>Elige una opción</option>
-    <option value="7">1 semana (7 días)</option>
-    <option value="14">14 días</option>
-    <option value="30">1 mes (30 días)</option>
-  </select>
-  <p class="field__hint">Se cuenta desde la fecha de la cita original.</p>
-  <p class="field__error"></p>
-</div>
+              <label class="field__label" for="rescheduleDays">Plazo para reagendar</label>
+              <select class="field__input" id="rescheduleDays" name="rescheduleDays">
+                <option value="" selected disabled>Elige una opción</option>
+                <option value="7">1 semana (7 días)</option>
+                <option value="14">14 días</option>
+                <option value="30">1 mes (30 días)</option>
+              </select>
+              <p class="field__hint">Se cuenta desde la fecha de la cita original.</p>
+              <p class="field__error"></p>
+            </div>
+            <div class="field" data-field="cancelLimitHours">
+              <label class="field__label" for="cancelLimitHours">Límite para cancelar o reagendar</label>
+              <select class="field__input" id="cancelLimitHours" name="cancelLimitHours">
+                <option value="12">12 horas antes</option>
+                <option value="24" selected>24 horas antes (recomendado)</option>
+                <option value="48">48 horas antes</option>
+                <option value="72">72 horas antes</option>
+              </select>
+              <p class="field__hint">Después de este límite tu cliente ya no puede reagendar. Si cancela, queda como cancelación tardía.</p>
+              <p class="field__error"></p>
+            </div>
           </div>
         </section>
 

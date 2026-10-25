@@ -42,6 +42,8 @@ let newSlot = null;     // { date: "2026-11-05", time: "10:00" } al reagendar
 
 const hasDeposit = () => detail.depositAmount !== null && detail.depositAmount !== undefined;
 const startDate = () => toChileDate(detail.appointment.start); // hora de Chile
+const changeDeadline = () => toChileDate(detail.appointment.changeDeadline);
+const isLimitPassed = () => new Date() > new Date(detail.appointment.changeDeadline);
 
 function whenText(date = startDate()) {
   return `${formatLong(date)} a las ${timeText(date)}`;
@@ -98,11 +100,20 @@ function renderAppointment() {
     ? '¿Necesitas cambiar algo?'
     : '¿Podrás asistir?';
 
-  const left = appointment.reschedulesLeft;
-  $('btn-reschedule').disabled = left <= 0;
-  $('reschedule-hint').textContent = left <= 0
-    ? 'Ya usaste todos tus reagendamientos.'
-    : `Te ${left === 1 ? 'queda 1 reagendamiento' : `quedan ${left} reagendamientos`}.`;
+    const left = appointment.reschedulesLeft;
+  const limitPassed = isLimitPassed();
+  $('btn-reschedule').disabled = left <= 0 || limitPassed;
+
+  let hint;
+  if (limitPassed) {
+    hint = `El plazo para reagendar terminó el ${whenText(changeDeadline())}.`;
+  } else if (left <= 0) {
+    hint = `Ya usaste todos tus reagendamientos. Puedes cancelar a tiempo hasta el ${whenText(changeDeadline())}.`;
+  } else {
+    hint = `Te ${left === 1 ? 'queda 1 reagendamiento' : `quedan ${left} reagendamientos`}. ` +
+      `Puedes reagendar o cancelar hasta el ${whenText(changeDeadline())}.`;
+  }
+  $('reschedule-hint').textContent = hint;
 }
 
 /* ---------- Resultado de una acción ---------- */
@@ -165,6 +176,7 @@ $('btn-attend').addEventListener('click', async (event) => {
 function openCancel() {
   $('cancel-warning').hidden = !hasDeposit();
   $('cancel-no-deposit').hidden = hasDeposit();
+  $('cancel-late').hidden = !isLimitPassed();
   $('cancel-deposit').textContent = hasDeposit() ? formatMoney(detail.depositAmount) : '';
   cancelModal.hidden = false;
   document.body.classList.add('is-locked');

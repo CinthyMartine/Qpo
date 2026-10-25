@@ -88,12 +88,15 @@ export function describeReminders(reminders = []) {
 
 // Texto de la política que acepta el client antes de pagar.
 // Acepta valores incompletos para poder mostrar una vista previa mientras se escribe.
-export function policyLines({ requiresDeposit, reschedules, rescheduleDays, confirmHours, reminders = [] }) {
-  const lines = [
-    requiresDeposit
-      ? 'Si no avisas, cancelas definitivamente o dejas vencer el plazo, pierdes el abono.'
-      : 'Si no puedes asistir, avísale al profesional con anticipación.',
-  ];
+export function policyLines({ requiresDeposit, reschedules, rescheduleDays, confirmHours, cancelLimitHours, reminders = [] }) {
+  const lines = [];
+
+  if (requiresDeposit) {
+    lines.push('El abono se descuenta del precio total que acordaste con el profesional.');
+    lines.push('Si no asistes, cancelas o dejas vencer el plazo para reagendar, pierdes el abono.');
+  } else {
+    lines.push('Si no puedes asistir, avísale al profesional con anticipación.');
+  }
 
   if (Number.isInteger(reschedules)) {
     lines.push(
@@ -102,6 +105,15 @@ export function policyLines({ requiresDeposit, reschedules, rescheduleDays, conf
         : `Puedes reagendar ${reschedules} ${reschedules === 1 ? 'vez' : 'veces'}` +
           (requiresDeposit ? ' sin pagar de nuevo' : '') +
           (rescheduleDays ? `, dentro de ${rescheduleDays} días desde la fecha de tu cita.` : '.')
+    );
+  }
+
+  if (Number.isInteger(cancelLimitHours)) {
+    const limit = formatLead(cancelLimitHours);
+    lines.push(
+      reschedules > 0
+        ? `Puedes reagendar o cancelar hasta ${limit} antes de tu cita. Después ya no puedes reagendar, y si cancelas queda registrado como cancelación tardía.`
+        : `Si cancelas con menos de ${limit} de anticipación, queda registrado como cancelación tardía.`
     );
   }
 
@@ -118,6 +130,7 @@ export function policyLines({ requiresDeposit, reschedules, rescheduleDays, conf
   }
 
   lines.push('Registramos si asistes a tus citas. Solo el profesional puede ver ese historial.');
+  lines.push('Puedes pedirle al profesional ver o eliminar tus datos personales.');
   return lines;
 }
 

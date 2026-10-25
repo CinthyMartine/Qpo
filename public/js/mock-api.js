@@ -185,6 +185,9 @@ export async function savePolicy(policy) {
   if (!policy.address || policy.address.length < 5) {
     fields.address = 'Escribe la dirección donde atiendes.';
   }
+    if (![12, 24, 48, 72].includes(policy.cancelLimitHours)) {
+    fields.cancelLimitHours = 'Elige hasta cuándo pueden cancelar o reagendar.';
+  }
   if (Object.keys(fields).length > 0) fail(400, 'VALIDATION', 'Revisa los datos ingresados.', fields);
 
   // La imagen se gestiona con su propia ruta: se conserva la que ya había
@@ -366,12 +369,14 @@ function appointmentsOf(professional) {
 function withHistory(list, appointment) {
   const own = list.filter((item) =>
     item.customer.whatsapp === appointment.customer.whatsapp && !HIDDEN_STATUSES.includes(item.status));
+  const cancelled = own.filter((item) => item.status === 'cancelled_client');
   return {
     ...appointment,
     history: {
       total: own.length,
       noShows: own.filter((item) => item.status === 'no_show').length,
-      cancellations: own.filter((item) => item.status === 'cancelled_client').length,
+      cancellations: cancelled.filter((item) => !item.lateCancellation).length,
+      lateCancellations: cancelled.filter((item) => item.lateCancellation).length,
     },
   };
 }
@@ -569,6 +574,7 @@ export async function getPublicProfessional(slug) {
       reschedules: policy.reschedules,
       rescheduleDays: policy.rescheduleDays,
       confirmHours: policy.confirmHours,
+      cancelLimitHours: policy.cancelLimitHours ?? 24,
       reminders: policy.reminders,
       address: policy.address,
       formGuide: policy.formGuide,
@@ -688,6 +694,14 @@ function findByToken(token) {
   }
   return { professional, appointment };
 }
+// Hasta cuándo se puede reagendar o cancelar a tiempo: la hora de la cita menos el límite
+function changeDeadline(professional, appointment) {
+  const policy = appointment.policySnapshot || professional.policy || {};
+  const hours = policy.cancelLimitHours ?? 24;
+  return new Date(new Date(appointment.start).getTime() - hours * 3600000);
+}
+
+const limitPassed = (professional, appointment) => new Date() > changeDeadline(professional, appointment);
 
 // Lo que ve el cliente en cita.html
 function linkDetail(professional, appointment) {
@@ -699,6 +713,7 @@ function linkDetail(professional, appointment) {
       reschedulesLeft: appointment.reschedulesLeft,
       reschedulesUsed: appointment.reschedulesUsed || 0,
       durationMinutes: professional.availability?.slotMinutes ?? 60,
+      changeDeadline: changeDeadline(professional, appointment).toISOString(),
     },
     professional: {
       businessName: professional.businessName,
@@ -753,6 +768,7 @@ export async function cancelLink(token) {
   await wait();
   const { professional, appointment } = findByToken(token);
   appointment.status = 'cancelled_client';
+  appointment.lateCancellation = limitPassed(professional, appointment);
   if (appointment.deposit) appointment.deposit.status = 'lost';
   appointment.linkUsedAt = new Date().toISOString();
   save();
@@ -763,6 +779,7 @@ export async function getLinkSlots(token) {
   await wait();
   const { professional, appointment } = findByToken(token);
   if (appointment.reschedulesLeft <= 0) fail(409, 'INVALID_STATE', 'Ya usaste todos tus reagendamientos.');
+  if (limitPassed(professional, appointment)) fail(409, 'LIMIT_PASSED', 'Ya pasó el plazo para reagendar esta cita.');
   return { days: rescheduleSlots(professional, appointment) };
 }
 
@@ -770,6 +787,7 @@ export async function rescheduleLink(token, { date, time }) {
   await wait();
   const { professional, appointment } = findByToken(token);
   if (appointment.reschedulesLeft <= 0) fail(409, 'INVALID_STATE', 'Ya usaste todos tus reagendamientos.');
+  if (limitPassed(professional, appointment)) fail(409, 'LIMIT_PASSED', 'Ya pasó el plazo para reagendar esta cita.');
 
   const slot = rescheduleSlots(professional, appointment)
     .find((day) => day.date === date)?.slots

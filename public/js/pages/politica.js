@@ -117,6 +117,7 @@ function readPolicy() {
     reschedules: readNumber(fields.reschedules),
     rescheduleDays: readNumber(fields.rescheduleDays),
     confirmHours: readNumber(fields.confirmHours),
+    cancelLimitHours: readNumber(fields.cancelLimitHours),
     reminders: readReminders(),
     address: fields.address.value.trim(),
     instructions: fields.instructions.value.trim(),
@@ -142,6 +143,7 @@ function fillForm(policy) {
   fields.reschedules.value = toSelectValue(policy.reschedules);
   fields.rescheduleDays.value = toSelectValue(policy.rescheduleDays);
   fields.confirmHours.value = toSelectValue(policy.confirmHours);
+  fields.cancelLimitHours.value = String(policy.cancelLimitHours ?? 24);
   setReminders(policy.reminders);
 
   fields.address.value = policy.address || '';
@@ -165,9 +167,17 @@ function fillForm(policy) {
    ========================================================= */
 function renderPreview() {
   const policy = readPolicy();
-  const reminderText = describeReminders(policy.reminders);
-  $('reminders-hint').textContent = reminderText
-    ? `Tu cliente recibirá un aviso ${reminderText} antes de su cita.` : '';
+   const reminderText = describeReminders(policy.reminders);
+  // Recordatorios que llegan después del límite: ya no ofrecen "Reagendar"
+  const lateReminders = policy.cancelLimitHours
+    ? policy.reminders.filter((hours) => Number.isInteger(hours) && hours < policy.cancelLimitHours)
+    : [];
+  $('reminders-hint').textContent = [
+    reminderText ? `Tu cliente recibirá un aviso ${reminderText} antes de su cita.` : '',
+    lateReminders.length > 0
+      ? `El aviso de ${describeReminders(lateReminders)} antes llega después de tu límite para reagendar: solo ofrecerá "Asistiré" y "Cancelar".`
+      : '',
+  ].filter(Boolean).join(' ');
 
   $('preview-deposit-box').hidden = !policy.requiresDeposit;
   $('preview-lead').textContent = policy.requiresDeposit
@@ -206,7 +216,7 @@ function validate() {
   if (policy.reschedules === null) errors.reschedules = 'Elige cuántos reagendamientos permites.';
   else if (policy.reschedules > 0 && policy.rescheduleDays === null) errors.rescheduleDays = 'Elige el plazo para reagendar.';
   if (policy.confirmHours === null) errors.confirmHours = 'Elige tu plazo de confirmación (máximo 24 horas).';
-
+  if (policy.cancelLimitHours === null) errors.cancelLimitHours = 'Elige hasta cuándo pueden cancelar o reagendar.';
   if (policy.reminders.some((hours) => hours === null)) {
     errors.reminders = 'Elige cuándo enviar cada recordatorio, o quita el que sobre.';
   } else if (new Set(policy.reminders).size !== policy.reminders.length) {
