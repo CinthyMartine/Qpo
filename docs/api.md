@@ -1,8 +1,8 @@
 # Qupo · Contrato de la API
 
-Este documento describe qué datos intercambian el frontend (Cinthya) y el backend. Es la referencia para construir las rutas de `routes/` y para conectar después las pantallas con `public/js/api.js`.
+Este documento describe qué datos intercambian el frontend y el backend. Es la referencia para construir las rutas de `routes/` y la que ya usa el frontend a través de `public/js/api.js`.
 
-Si algo cambia, se actualiza aquí **antes** de tocar el código, por Pull Request, para que los dos lo vean.
+Si algo cambia, se actualiza aquí **antes** de tocar el código, por Pull Request, para que todo el equipo lo vea.
 
 ---
 
@@ -14,13 +14,13 @@ Si algo cambia, se actualiza aquí **antes** de tocar el código, por Pull Reque
 | Prefijo | Todas las rutas empiezan con `/api`. |
 | Nombres de campos | En inglés y en `camelCase`. Los textos que ve el usuario están en español. |
 | Dinero | Número entero en pesos chilenos (CLP). Ejemplo: `15000`. Nunca decimales. |
-| Fechas y horas de una **cita** | ISO 8601 en UTC. Ejemplo: `"2026-11-05T14:30:00Z"` (son las 11:30 en Chile). Se guarda en UTC y el frontend la muestra en `America/Santiago`. |
+| Fechas y horas de una **cita** | ISO 8601 en UTC. Ejemplo: `"2026-11-05T14:30:00Z"` (son las 11:30 en Chile). Se guarda en UTC y el frontend la muestra en `America/Santiago` con `toChileDate()`. |
 | Horarios de **disponibilidad** | Texto `"HH:MM"` en hora local de Chile. Ejemplo: `"10:00"`. Son horas "de reloj" del profesional, no instantes. |
 | Fecha de un día | `"2026-11-05"` (año-mes-día). |
 | Mes | `"2026-11"`. |
 | WhatsApp | Siempre normalizado: `+56` + 9 dígitos. Ejemplo: `"+56912345678"`. |
 | Día de la semana | Número del 1 al 7: **1 = lunes … 7 = domingo**. |
-| Identificadores | Números enteros (`id`), salvo los tokens de enlaces únicos (texto aleatorio). |
+| Identificadores | Números enteros (`id`), salvo los tokens de enlaces únicos y de bloqueos (texto). |
 | Sesión | Cookie de sesión (`express-session`) con `httpOnly`, `secure` en producción y `sameSite=lax`. |
 
 ### Formato de errores
@@ -37,7 +37,7 @@ Toda respuesta de error usa esta forma:
 }
 ```
 
-`fields` es opcional y trae un mensaje por campo, con el mismo nombre que usa el formulario. El frontend lo muestra bajo cada campo.
+`fields` es opcional y trae un mensaje por campo, con el mismo nombre que usa el formulario. El frontend lo muestra bajo cada campo; si no calza con ningún campo, muestra `message` en un aviso general.
 
 | Código HTTP | Cuándo | `code` |
 |---|---|---|
@@ -46,8 +46,11 @@ Toda respuesta de error usa esta forma:
 | 403 | Intenta tocar algo que no es suyo | `FORBIDDEN` |
 | 404 | No existe | `NOT_FOUND` |
 | 409 | Conflicto | `EMAIL_TAKEN`, `SLUG_TAKEN`, `SLOT_TAKEN`, `INVALID_STATE` |
-| 410 | Enlace ya usado o vencido | `LINK_USED`, `LINK_EXPIRED` |
+| 410 | Enlace o bloqueo usado o vencido | `LINK_USED`, `LINK_EXPIRED`, `HOLD_EXPIRED` |
 | 429 | Demasiados intentos | `RATE_LIMITED` |
+
+- Con `401 UNAUTHENTICATED`, las pantallas del profesional llevan al login con `?next=` para volver después.
+- `INVALID_CREDENTIALS` no lleva `fields`: un solo mensaje general, para no revelar qué correos existen.
 
 ---
 
@@ -71,6 +74,7 @@ Toda respuesta de error usa esta forma:
   "referenceUrl": null,
   "paidAt": "2026-11-03T12:10:00Z",
   "confirmDeadline": "2026-11-04T12:10:00Z",
+  "reschedulesUsed": 0,
   "reschedulesLeft": 1,
   "deposit": {
     "amount": 15000,
@@ -85,21 +89,28 @@ Toda respuesta de error usa esta forma:
 - `instagram` es opcional (cadena vacía si no lo escribió).
 - `channel`: `"whatsapp"` o `"email"`.
 - `referenceUrl`: dirección de la imagen de referencia, o `null`. La imagen **no** debe quedar en una carpeta pública sin control: solo el profesional dueño de la cita puede verla.
-- `history`: lo calcula el servidor, contando las citas de ese profesional con ese número de WhatsApp. `cancellations` cuenta solo las cancelaciones hechas por el cliente.
+- `paidAt`: cuándo se pagó el abono, o cuándo se hizo la reserva si no hay abono.
+- `confirmDeadline`: hasta cuándo puede confirmar el profesional. Lo calcula el servidor con `confirmHours` de la política guardada en la reserva.
+- `reschedulesUsed` y `reschedulesLeft`: reagendamientos usados y disponibles. Si `reschedulesUsed > 0`, el panel muestra la etiqueta "Reagendada".
+- `deposit`: es `null` si la política no exige abono.
+- `history`: lo calcula el servidor contando las citas de **ese profesional** con ese número de WhatsApp. `cancellations` cuenta solo las cancelaciones hechas por el cliente. No incluye citas `pending_payment` ni `expired`.
 
 ### Estados de la cita (`status`)
 
 | Valor | Significado |
 |---|---|
-| `pending_payment` | Eligió hora, pero aún no paga. La hora está bloqueada unos minutos. |
-| `awaiting` | Pagó y espera que el profesional confirme. |
+| `pending_payment` | Eligió hora, pero aún no paga. No se muestra en el panel. |
+| `expired` | No pagó a tiempo; la hora se liberó. No se muestra en el panel. |
+| `awaiting` | Pagó (o reservó sin abono) y espera que el profesional confirme. |
 | `confirmed` | El profesional confirmó. |
 | `attended` | El cliente confirmó asistencia desde el recordatorio. |
-| `rescheduled` | El cliente reagendó (sigue siendo una cita abierta). |
 | `done` | Realizada. |
 | `no_show` | No asistió. |
 | `cancelled_client` | Cancelada por el cliente. |
-| `cancelled_pro` | Cancelada o rechazada por el profesional. |
+| `cancelled_pro` | Cancelada por el profesional. |
+| `rejected` | El profesional rechazó la reserva, o no la confirmó a tiempo. |
+
+**Reagendar no es un estado:** la cita sigue `confirmed`, cambia `start`, guarda la fecha original y suma un reagendamiento.
 
 ### Estados del abono (`deposit.status`)
 
@@ -107,45 +118,76 @@ Toda respuesta de error usa esta forma:
 |---|---|
 | `active` | Vigente. |
 | `used` | Usado (la cita fue realizada). |
-| `expired` | Venció sin usarse. |
-| `lost` | Perdido (no asistió, canceló definitivamente o lo dejó vencer). |
+| `expired` | Venció sin usarse (no eligió nueva hora dentro del plazo). |
+| `lost` | Perdido (no asistió o canceló). |
 | `refunded` | Devuelto. |
 
 ### Política (`policy`)
 
 ```json
 {
+  "requiresDeposit": true,
   "deposit": 15000,
-  "depositDays": 14,
   "reschedules": 1,
+  "rescheduleDays": 14,
   "confirmHours": 24,
-  "reminderHours": 24,
+  "reminders": [72, 24],
   "address": "Av. Providencia 1234, oficina 5, Santiago",
   "instructions": "Toca el timbre 5. Llega 10 minutos antes.",
   "formGuide": "Ej.: Tatuaje de mariposa en color negro, en el antebrazo, de 5 cm.",
-  "followupEnabled": true,
-  "followupText": "¡Gracias por venir! ...",
-  "followupDelay": 24,
-  "reviewUrl": "https://g.page/estudio-luna",
-  "followupRebook": true,
-  "followupImageUrl": null
+  "followup": {
+    "enabled": true,
+    "text": "¡Gracias por venir! ...",
+    "delay": 24,
+    "reviewUrl": "https://g.page/estudio-luna",
+    "rebook": true,
+    "imageUrl": null
+  }
 }
 ```
 
 | Campo | Regla |
 |---|---|
-| `deposit` | Obligatorio, entero entre 1.000 y 500.000. |
-| `depositDays` | Obligatorio: 7, 14 o 30. |
+| `requiresDeposit` | Booleano. Si es `false`, no hay abono: `deposit` es `null` y las citas llevan `deposit: null`. |
+| `deposit` | Si `requiresDeposit` es `true`: entero entre 1.000 y 500.000. Se descuenta del precio total acordado. |
 | `reschedules` | Obligatorio, entero de 0 a 3. |
-| `confirmHours` | Obligatorio, entero de 1 a 24. **Nunca más de 24.** |
-| `reminderHours` | Obligatorio: 2, 6, 12, 24 o 48 (horas antes de la cita). |
+| `rescheduleDays` | 7, 14 o 30. Obligatorio si `reschedules > 0`. Se cuenta desde la **fecha de la cita original**. Con abono, es también su vigencia. |
+| `confirmHours` | Obligatorio: 1, 2, 3, 6, 12 o 24. **Nunca más de 24.** |
+| `reminders` | Lista de 1 a 3 valores distintos, en horas antes de la cita: 1, 2, 3, 6, 12, 24, 48, 72 o 168. |
 | `address` | Obligatorio, mínimo 5 caracteres. |
-| `instructions`, `formGuide` | Opcionales. |
-| `followupEnabled` | Booleano. Si es `true`, `followupText` (mínimo 10 caracteres) y `followupDelay` son obligatorios. |
-| `followupDelay` | 2, 6, 24 o 48 (horas después de la cita). |
-| `reviewUrl` | Opcional. Si viene, debe ser una URL `https`. |
-| `followupRebook` | Booleano: incluir el enlace para reservar de nuevo. |
-| `followupImageUrl` | Se gestiona con su propia ruta (ver 4.3). |
+| `instructions`, `formGuide` | Opcionales (cadena vacía si no hay). |
+| `followup.enabled` | Booleano. Si es `true`, `text` (mínimo 10 caracteres) y `delay` son obligatorios. |
+| `followup.delay` | 2, 6, 24 o 48 (horas después de marcar la cita como realizada). |
+| `followup.reviewUrl` | Opcional. Si viene, debe ser una URL `https`. |
+| `followup.rebook` | Booleano: incluir el enlace para reservar de nuevo. |
+| `followup.imageUrl` | Solo lectura en `PUT /api/policy`: se gestiona con su propia ruta (ver 4.3). |
+
+### Disponibilidad (`availability`)
+
+```json
+{
+  "slotMinutes": 60,
+  "weeklyTemplate": [
+    { "dayOfWeek": 1, "isOpen": true, "startTime": "10:00", "endTime": "18:00" },
+    { "dayOfWeek": 7, "isOpen": false, "startTime": "10:00", "endTime": "14:00" }
+  ],
+  "months": ["2026-11", "2026-12"],
+  "days": [
+    { "date": "2026-11-05", "startTime": "10:00", "endTime": "18:00" },
+    { "date": "2026-11-06", "startTime": "10:00", "endTime": "14:00" }
+  ]
+}
+```
+
+| Campo | Regla |
+|---|---|
+| `slotMinutes` | 30, 45, 60, 90, 120, 180 o 240. Una sola duración por profesional. |
+| `weeklyTemplate` | Los 7 días de la semana. Es solo el horario base que usa la pantalla para llenar meses: **no** genera turnos por sí solo. |
+| `months` | Meses abiertos a reservas. Al menos uno. Desde el mes actual hasta 5 meses después. |
+| `days` | Solo los días **abiertos** de los meses abiertos, ordenados por fecha. Al menos uno. En cada día cabe al menos un turno (`endTime - startTime >= slotMinutes`). Los días que no aparecen están cerrados. |
+
+- **Los turnos no se guardan:** se generan al consultar. Parten en `startTime` y avanzan de a `slotMinutes` sin pasarse de `endTime`.
+- Cambiar la disponibilidad **no modifica** citas ya agendadas.
 
 ---
 
@@ -153,61 +195,46 @@ Toda respuesta de error usa esta forma:
 
 | Método y ruta | Cuerpo | Respuesta |
 |---|---|---|
-| `POST /api/auth/register` | `businessName`, `email`, `password`, `slug` | `201` con `{ "professional": { "id", "businessName", "email", "slug" } }` y sesión iniciada |
+| `POST /api/auth/register` | `businessName`, `email`, `password`, `slug` | `201` con `{ "professional": { "id", "businessName", "service", "email", "slug" } }` y sesión iniciada |
 | `POST /api/auth/login` | `email`, `password` | `200` con `{ "professional": {...} }` y sesión iniciada |
 | `POST /api/auth/logout` | — | `204` |
-| `GET /api/auth/me` | — | `200` con `{ "professional": {...}, "hasPolicy": true, "published": true }` |
+| `GET /api/auth/me` | — | `200` con `{ "professional": {...}, "hasPolicy": true, "hasAvailability": true, "published": true }` |
 | `POST /api/auth/forgot-password` | `email` | **Siempre** `200` con `{ "ok": true }`, exista o no el correo |
 | `POST /api/auth/reset-password` | `token`, `password` | `200` con `{ "ok": true }` (pantalla pendiente de diseñar) |
 
 Reglas del servidor:
 
 - **Contraseña:** mínimo 8 caracteres, con letras y números. Se guarda con `bcrypt` (nunca en texto plano).
-- **Correo:** formato válido y único (`409 EMAIL_TAKEN`).
-- **`slug`:** entre 3 y 40 caracteres, solo minúsculas, números y guiones, único (`409 SLUG_TAKEN`). Debe rechazar las **palabras reservadas** que chocan con rutas del sitio: `api`, `admin`, `qupo`, `profesional`, `css`, `js`, `img`, `cita`, `reservar`, `index`, `design-system`.
-- **Login:** un solo mensaje para error de correo o de contraseña (`INVALID_CREDENTIALS`), para no revelar qué correos existen.
+- **Correo:** formato válido y único (`409 EMAIL_TAKEN`, con `fields.email`).
+- **`slug`:** entre 3 y 40 caracteres, solo minúsculas, números y guiones, único (`409 SLUG_TAKEN`, con `fields.slug`). Debe rechazar las **palabras reservadas** que chocan con rutas del sitio: `api`, `admin`, `qupo`, `profesional`, `css`, `js`, `img`, `cita`, `reservar`, `index`, `design-system`.
+- **Login:** un solo mensaje para error de correo o de contraseña (`INVALID_CREDENTIALS`).
 - **Límite de intentos** en `login` y `forgot-password` (`429`).
 - El token de recuperación se guarda como hash, vence (por ejemplo, en 1 hora) y se usa una sola vez.
+- `hasAvailability` permite al frontend avisar "Tus clientes todavía no ven horas para reservar".
 
 ---
 
 ## 4. Zona del profesional (requiere sesión)
 
-Todas estas rutas responden `401` sin sesión y solo operan sobre datos del profesional logueado.
+Todas estas rutas responden `401 UNAUTHENTICATED` sin sesión y solo operan sobre datos del profesional logueado.
 
 ### 4.1 Política
 
 | Método y ruta | Cuerpo | Respuesta |
 |---|---|---|
 | `GET /api/policy` | — | `200` con `{ "policy": {...} }`, o `404` si aún no la define |
-| `PUT /api/policy` | La política completa (ver sección 2) | `200` con `{ "policy": {...}, "published": true, "publicUrl": "https://qupo.cl/estudio-luna" }` |
+| `PUT /api/policy` | La política completa (sección 2), sin `followup.imageUrl` | `200` con `{ "policy": {...}, "published": true, "publicUrl": "https://qupo.cl/estudio-luna" }` |
 
 - **Sin política guardada no se puede publicar el enlace de reservas.** El primer `PUT` válido lo publica.
-- Cambiar la política **no afecta** a las reservas ya pagadas: cada abono guarda una copia de la política vigente al momento de pagar.
+- Cambiar la política **no afecta** a las reservas ya hechas: cada cita guarda una copia de la política vigente al momento de reservar.
+- El `PUT` conserva la `followup.imageUrl` que ya existía.
 
 ### 4.2 Disponibilidad
 
 | Método y ruta | Cuerpo | Respuesta |
 |---|---|---|
-| `GET /api/availability` | — | `200` con la disponibilidad |
+| `GET /api/availability` | — | `200` con la disponibilidad (sección 2), o `404` si aún no la define |
 | `PUT /api/availability` | La disponibilidad completa | `200` con la disponibilidad guardada |
-
-```json
-{
-  "slotMinutes": 60,
-  "days": [
-    { "dayOfWeek": 1, "isOpen": true,  "startTime": "10:00", "endTime": "18:00" },
-    { "dayOfWeek": 2, "isOpen": true,  "startTime": "10:00", "endTime": "18:00" },
-    { "dayOfWeek": 7, "isOpen": false, "startTime": "10:00", "endTime": "14:00" }
-  ]
-}
-```
-
-- `slotMinutes`: 30, 45, 60, 90, 120, 180 o 240.
-- Siempre vienen los 7 días. Si `isOpen` es `true`: `startTime` y `endTime` son obligatorios, el término es posterior al inicio y cabe al menos un turno.
-- Debe haber **al menos un día abierto**.
-- **Los turnos no se guardan:** se generan al consultar. Parten en `startTime` y avanzan de a `slotMinutes` sin pasarse de `endTime`. Se descartan los ya reservados o bloqueados durante un pago.
-- Cambiar la disponibilidad **no modifica** citas ya agendadas.
 
 ### 4.3 Imagen del mensaje de seguimiento
 
@@ -216,17 +243,19 @@ Todas estas rutas responden `401` sin sesión y solo operan sobre datos del prof
 | `POST /api/policy/followup-image` | `multipart/form-data` con el campo `image` | `200` con `{ "followupImageUrl": "..." }` |
 | `DELETE /api/policy/followup-image` | — | `204` |
 
-Máximo 2 MB. Validar el **tipo real** del archivo (no solo la extensión) y aceptar solo imágenes.
+- Máximo 2 MB. Validar el **tipo real** del archivo (no solo la extensión) y aceptar solo imágenes. Error con `fields.followupImage`.
+- Requiere una política guardada (`404` si no existe).
 
 ### 4.4 Citas del panel
 
 | Método y ruta | Qué devuelve |
 |---|---|
-| `GET /api/appointments?month=2026-11` | `{ "appointments": [ ... ] }` con las citas de ese mes |
+| `GET /api/appointments?month=2026-11` | `{ "appointments": [ ... ] }` con las citas de ese mes (según la hora de Chile) |
 | `GET /api/appointments?filter=pending` | Las citas `awaiting` y las "por cerrar" de **cualquier mes** |
 | `GET /api/appointments/summary?month=2026-11` | El resumen mensual (abajo) |
 
-"Por cerrar" significa: estado `confirmed`, `attended` o `rescheduled` y fecha de inicio ya pasada.
+- No se devuelven citas `pending_payment` ni `expired`.
+- "Por cerrar" significa: estado `confirmed` o `attended`, y fecha de inicio ya pasada.
 
 ```json
 {
@@ -234,33 +263,37 @@ Máximo 2 MB. Validar el **tipo real** del archivo (no solo la extensión) y ace
   "done": 5,
   "noShow": 1,
   "cancelled": 2,
+  "rejected": 1,
   "depositsCollected": 150000,
   "depositsLost": 15000,
   "depositsRefunded": 30000
 }
 ```
 
-`depositsCollected` es el total de abonos pagados por las citas del mes (incluye los perdidos y devueltos, que se informan aparte).
+- `cancelled` suma `cancelled_client` y `cancelled_pro`.
+- `depositsCollected` es el total de abonos pagados por las citas del mes. Incluye los perdidos y devueltos, que se informan aparte.
 
 ### 4.5 Acciones sobre una cita
 
-Todas devuelven `200` con `{ "appointment": {...} }` actualizada.
+Todas devuelven `200` con `{ "appointment": {...} }` actualizada, con su `history`.
 
 | Ruta | Cuerpo | Estado antes → después | Abono |
 |---|---|---|---|
 | `POST /api/appointments/:id/confirm` | — | `awaiting` → `confirmed` | sigue `active` |
-| `POST /api/appointments/:id/reject` | `reason` | `awaiting` → `cancelled_pro` | `refunded` |
-| `POST /api/appointments/:id/cancel` | `reason` | `confirmed`, `attended` o `rescheduled` (futura) → `cancelled_pro` | `refunded` |
-| `POST /api/appointments/:id/complete` | — | `confirmed`, `attended` o `rescheduled` (**ya pasada**) → `done` | `used` |
-| `POST /api/appointments/:id/no-show` | — | `confirmed`, `attended` o `rescheduled` (**ya pasada**) → `no_show` | `lost` |
+| `POST /api/appointments/:id/reject` | `reason` | `awaiting` → `rejected` | `refunded` |
+| `POST /api/appointments/:id/cancel` | `reason` | `confirmed` o `attended` (**futura**) → `cancelled_pro` | `refunded` |
+| `POST /api/appointments/:id/complete` | — | `confirmed` o `attended` (**ya pasada**) → `done` | `used` |
+| `POST /api/appointments/:id/no-show` | — | `confirmed` o `attended` (**ya pasada**) → `no_show` | `lost` |
 | `POST /api/appointments/:id/refund` | `reason` | `no_show` o `cancelled_client` con abono `lost` | `refunded` |
 
 Reglas del servidor:
 
 - Una transición fuera de la tabla responde `409 INVALID_STATE`.
-- **`complete` y `no-show` solo valen si la fecha de la cita ya pasó.**
-- `reason` es obligatorio (mínimo 3 caracteres) en `reject`, `cancel` y `refund`. Se guarda con la fecha.
+- **`complete` y `no-show` solo valen si la fecha de la cita ya pasó; `cancel`, solo si no ha pasado.**
+- `reason` es obligatorio (mínimo 3 caracteres) en `reject`, `cancel` y `refund`, con `fields.reason`. Se guarda con la fecha en `deposit.refundedAt` y `deposit.refundReason`.
+- Si la cita no tiene abono, `reject` y `cancel` solo cambian el estado.
 - Las acciones son **idempotentes**: repetirlas no debe duplicar efectos (por ejemplo, el mensaje de seguimiento se programa **una sola vez** por cita).
+- `confirm` envía la confirmación al cliente con su enlace único (sección 6).
 - `complete` programa el mensaje de seguimiento (si está activado) con el plazo de la política. `no-show` nunca lo envía.
 - Un profesional solo puede actuar sobre sus propias citas (`403` o `404` si no es suya).
 
@@ -268,7 +301,7 @@ Reglas del servidor:
 
 ## 5. Página pública de reservas (sin sesión)
 
-La dirección pública es `https://qupo.cl/{slug}`. El servidor entrega `reservar.html` para ese `slug` y la página pide sus datos a estas rutas.
+La dirección pública es `https://qupo.cl/{slug}`: el servidor entrega `reservar.html` para ese `slug`. Mientras esa ruta no exista, el frontend también acepta `reservar.html?slug={slug}`.
 
 | Método y ruta | Cuerpo | Respuesta |
 |---|---|---|
@@ -282,12 +315,15 @@ La dirección pública es `https://qupo.cl/{slug}`. El servidor entrega `reserva
 ```json
 {
   "businessName": "Estudio Luna",
+  "service": "Tatuaje",
   "slotMinutes": 60,
   "policy": {
+    "requiresDeposit": true,
     "deposit": 15000,
-    "depositDays": 14,
     "reschedules": 1,
+    "rescheduleDays": 14,
     "confirmHours": 24,
+    "reminders": [72, 24],
     "address": "Av. Providencia 1234, oficina 5, Santiago",
     "formGuide": "Ej.: Tatuaje de mariposa en color negro..."
   }
@@ -311,41 +347,42 @@ La dirección pública es `https://qupo.cl/{slug}`. El servidor entrega `reserva
 }
 ```
 
-- Los días cerrados, los pasados y el día de hoy llevan `slots: []`.
-- Un turno está `available: false` si ya hay una cita o un bloqueo vigente.
+- Solo se incluyen días abiertos de meses abiertos, **desde mañana**. Un día que no aparece se muestra como "Sin horas".
+- Un turno está `available: false` si ya hay una cita activa (no cancelada, rechazada ni expirada) o un bloqueo vigente.
 
-**Bloqueo de la hora (`holds`):** al elegir una hora, la hora se bloquea unos minutos (sugerido: 10) mientras el cliente completa los datos y paga. Si no completa el pago, el bloqueo se libera solo. Una restricción **única en la base de datos** debe impedir que dos personas reserven la misma hora, aunque lo intenten a la vez (`409 SLOT_TAKEN`).
+**Bloqueo de la hora (`holds`):** al elegir una hora, se bloquea **10 minutos** mientras el cliente completa los datos y paga. Si no completa, el bloqueo se libera solo. Una restricción **única en la base de datos** debe impedir que dos personas reserven la misma hora, aunque lo intenten a la vez (`409 SLOT_TAKEN`).
 
 **Crear la reserva** (`multipart/form-data`, porque puede incluir una imagen):
 
 | Campo | Regla |
 |---|---|
-| `holdId` | Obligatorio, un bloqueo vigente de ese profesional |
+| `holdId` | Obligatorio, un bloqueo vigente de ese profesional. Si venció: `410 HOLD_EXPIRED` |
 | `fullName` | Mínimo 3 caracteres |
 | `whatsapp` | Se normaliza a `+56XXXXXXXXX` y se valida (`9` más 8 dígitos) |
 | `email` | Formato válido |
 | `instagram` | Opcional |
 | `channel` | `"whatsapp"` o `"email"` |
 | `detail` | Obligatorio, mínimo 10 caracteres |
-| `reference` | Opcional: una imagen (sugerido: máximo 5 MB, tipo real validado) |
-| `acceptedPolicy` | Debe ser `true`. El servidor guarda la política vigente junto con el abono |
+| `reference` | Opcional: una imagen de máximo 5 MB (tipo real validado) |
+| `acceptedPolicy` | Debe ser `"true"`. El servidor guarda una copia de la política vigente junto con la cita |
 
-- La reserva queda `pending_payment`. El estado pasa a `awaiting` cuando la pasarela confirma el pago por el *webhook* (ver sección 7), **no** cuando el navegador vuelve de la pasarela.
+- **Con abono:** la reserva queda `pending_payment` y `paymentUrl` es la dirección de la pasarela. El estado pasa a `awaiting` cuando la pasarela confirma el pago por el *webhook* (sección 7), **no** cuando el navegador vuelve de la pasarela.
+- **Sin abono:** la reserva queda `awaiting` de inmediato y `paymentUrl` es `null`.
 - El monto del abono lo define el servidor con la política del profesional. **Nunca** se acepta un monto enviado por el cliente.
 
 ---
 
 ## 6. Enlaces únicos del cliente (sin sesión)
 
-Cada recordatorio lleva un enlace con un token aleatorio: `https://qupo.cl/cita.html?t={token}`. La página `cita.html` ofrece las tres opciones (Asistiré, Cancelar, Reagendar). **El enlace sirve para una sola acción.**
+Cada mensaje al cliente (confirmación y recordatorios) lleva un enlace con un token aleatorio: `https://qupo.cl/cita.html?t={token}`. La página `cita.html` ofrece las tres opciones: Asistiré, Cancelar y Reagendar.
 
 | Método y ruta | Cuerpo | Respuesta |
 |---|---|---|
-| `GET /api/links/:token` | — | `200` con el detalle (abajo), o `410` (`LINK_USED` / `LINK_EXPIRED`) |
-| `POST /api/links/:token/attend` | — | `200` con la cita actualizada |
-| `POST /api/links/:token/cancel` | — | `200` con la cita actualizada (el abono pasa a `lost`) |
-| `GET /api/links/:token/slots` | — | Turnos libres **dentro de la vigencia del abono** |
-| `POST /api/links/:token/reschedule` | `date`, `time` | `200` con la cita actualizada (queda `rescheduled`) |
+| `GET /api/links/:token` | — | `200` con el detalle (abajo) |
+| `POST /api/links/:token/attend` | — | `200` con el detalle actualizado (`status: "attended"`) |
+| `POST /api/links/:token/cancel` | — | `200` con el detalle actualizado (`status: "cancelled_client"`; el abono pasa a `lost`) |
+| `GET /api/links/:token/slots` | — | `{ "days": [...] }` con el mismo formato de turnos de la sección 5, **dentro del plazo para reagendar** |
+| `POST /api/links/:token/reschedule` | `date`, `time` | `200` con el detalle actualizado (sigue `confirmed`, con la nueva fecha) |
 
 **Detalle para `cita.html`:**
 
@@ -355,23 +392,39 @@ Cada recordatorio lleva un enlace con un token aleatorio: `https://qupo.cl/cita.
     "start": "2026-11-05T14:30:00Z",
     "status": "confirmed",
     "reschedulesLeft": 1,
-    "durationMinutes": 90
+    "reschedulesUsed": 0,
+    "durationMinutes": 60
   },
   "professional": {
     "businessName": "Estudio Luna",
     "service": "Tatuaje",
-    "address": "Av. Providencia 1234, Santiago"
+    "address": "Av. Providencia 1234, Santiago",
+    "instructions": "Toca el timbre 5. Llega 10 minutos antes."
   },
   "depositAmount": 15000
 }
 ```
 
+- `depositAmount` es `null` si la cita no tiene abono.
+- `durationMinutes` sale de `slotMinutes` y se usa para el evento de Google Calendar.
+
+Errores:
+
+| Caso | Respuesta |
+|---|---|
+| Token que no existe | `404 NOT_FOUND` |
+| Enlace ya usado (cancelar o reagendar) | `410 LINK_USED` |
+| Cita ya pasada o que ya no está activa | `410 LINK_EXPIRED` |
+| Sin reagendamientos disponibles | `409 INVALID_STATE` |
+| Hora ya tomada al reagendar | `409 SLOT_TAKEN` |
+
 Reglas del servidor:
 
-- El token se guarda como **hash**, es difícil de adivinar (mínimo 32 bytes aleatorios), vence y se marca como usado al ejecutar la acción.
-- **Reagendar:** no hay nuevo pago. Solo se ofrecen horas desde mañana hasta que venza el abono (los `depositDays` se cuentan desde la **fecha de la cita original**). Descuenta un reagendamiento, avisa al profesional y, si no quedan reagendamientos, responde `409 INVALID_STATE`.
+- El token se guarda como **hash**, es difícil de adivinar (mínimo 32 bytes aleatorios) y vence en la fecha de la cita.
+- **"Asistiré" no gasta el enlace:** después, el cliente todavía puede cancelar o reagendar. **Cancelar y reagendar sí lo gastan.**
+- Cada mensaje nuevo (por ejemplo, el siguiente recordatorio) genera un token nuevo.
+- **Reagendar:** no hay nuevo pago. Solo se ofrecen horas desde mañana hasta que venza el plazo (`rescheduleDays` contado desde la **fecha de la cita original**, aunque ya se haya reagendado antes). Guarda la fecha original, suma `reschedulesUsed`, resta `reschedulesLeft`, deja el estado en `confirmed` y avisa al profesional.
 - **Cancelar:** el abono se pierde. La pantalla ya advierte de esto antes de confirmar.
-- Cada recordatorio posterior genera un token nuevo.
 - Respuestas de error genéricas: no revelar datos de la cita con un token inválido.
 
 ---
@@ -380,29 +433,39 @@ Reglas del servidor:
 
 | Ruta | Quién la llama | Qué hace |
 |---|---|---|
-| `POST /api/payments/webhook` | La pasarela de pago | Confirma el pago: `pending_payment` → `awaiting`. Se valida la **firma** de la pasarela y se ignora si ya se procesó (idempotente). |
+| `POST /api/payments/webhook` | La pasarela de pago | Confirma el pago: `pending_payment` → `awaiting`. Se valida la **firma** de la pasarela y se ignora si ya se procesó (idempotente). Si el pago llega cuando la hora ya fue tomada, se devuelve el abono automáticamente. |
 
-Tareas programadas (`node-cron`, en `services/scheduler.js`):
+Tareas programadas (`node-cron`, en `services/scheduler.js`), guardadas en una tabla para no perderlas si el servidor se reinicia, e idempotentes:
 
-1. **Recordatorios:** según `reminderHours`, con los enlaces únicos de la sección 6.
-2. **Confirmación vencida:** si el profesional no confirma dentro de `confirmHours`, se cancela la reserva y el abono se devuelve automáticamente.
-3. **Abonos vencidos:** pasan a `expired` o `lost` según corresponda.
-4. **Mensaje de seguimiento:** `followupDelay` horas después de marcar la cita como realizada, una sola vez.
-5. **Bloqueos de hora vencidos:** se liberan.
+1. **Recordatorios:** uno por cada valor de `reminders`, con un enlace único nuevo (sección 6).
+2. **Confirmación vencida:** si el profesional no confirma antes de `confirmDeadline`, la reserva pasa a `rejected` y el abono se devuelve automáticamente.
+3. **Abonos vencidos:** pasan a `expired` o `lost`, según corresponda.
+4. **Mensaje de seguimiento:** `followup.delay` horas después de marcar la cita como realizada, una sola vez.
+5. **Bloqueos de hora y reservas sin pagar vencidos:** se liberan (`pending_payment` → `expired`).
+6. **Citas por cerrar:** aviso al profesional si no cierra una cita 3 días después de su fecha.
 
-Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, devolución y seguimiento) se envía por el canal elegido por el cliente. **La confirmación se envía además por correo como respaldo.** Cada envío queda registrado en la tabla de notificaciones.
+Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, rechazo, devolución y seguimiento) se envía por el canal elegido por el cliente. **La confirmación se envía además por correo como respaldo.** Cada envío queda registrado en la tabla de notificaciones.
 
 ---
 
-## 8. Qué pantalla usa qué
+## 8. Frontend: `api.js` y la simulación
+
+- `public/js/api.js` es la **única puerta** entre las pantallas y la API. Agrupa las rutas en `auth`, `policy`, `availability`, `appointments`, `booking` y `links`.
+- Todos los errores llegan a las pantallas como `ApiError`, con `status`, `code`, `message` y `fields`. Si no hay conexión, `code` es `NETWORK`.
+- Mientras `USE_MOCK = true`, las respuestas vienen de `public/js/mock-api.js`, que imita este contrato y guarda los datos en el navegador (`localStorage`, clave `qupo-mock`). Cuenta de prueba: `demo@qupo.cl` / `demo1234`.
+- Cuando el backend esté listo, se cambia `USE_MOCK` a `false` en `api.js`. **Las pantallas no se tocan.**
+- En la simulación, el token de los enlaces es `cita-{idProfesional}-{idCita}` (por ejemplo, `cita-1-6`). El servidor real usará tokens aleatorios.
+
+### Qué pantalla usa qué
 
 | Pantalla | Rutas |
 |---|---|
 | `registro.html` | `POST /api/auth/register` |
 | `login.html` | `POST /api/auth/login`, `POST /api/auth/forgot-password` |
+| `panel.html`, `politica.html`, `disponibilidad.html` | `GET /api/auth/me` y `POST /api/auth/logout` (desde `session.js`) |
 | `politica.html` | `GET` y `PUT /api/policy`, `POST` y `DELETE /api/policy/followup-image` |
 | `disponibilidad.html` | `GET` y `PUT /api/availability` |
-| `panel.html` | `GET /api/appointments`, `GET /api/appointments/summary`, las seis acciones de 4.5 |
+| `panel.html` | `GET /api/policy`, `GET /api/appointments`, `GET /api/appointments/summary`, las seis acciones de 4.5 |
 | `reservar.html` | `GET /api/public/:slug`, `GET .../slots`, `POST .../holds`, `POST .../appointments` |
 | `cita.html` | Las rutas de `/api/links/:token` |
 
@@ -417,14 +480,27 @@ Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, devoluci�
 - **Protección CSRF** o cabeceras equivalentes en las rutas que modifican datos con sesión.
 - No guardar datos de tarjeta ni información sensible. Las claves de la pasarela, de WhatsApp y del correo van solo en `.env`.
 - Las imágenes subidas se guardan fuera de `public/` y se sirven con control de acceso.
+- En el frontend, los datos que vienen de la API se escriben siempre con `textContent` (nunca con `innerHTML`), y los enlaces se revisan antes de usarlos (`safeUrl`).
 
 ---
 
-## 10. Decisiones abiertas (a definir entre los dos)
+## 10. Decisiones
 
-1. **¿Rechazar o cancelar siempre devuelve el abono?** El documento original solo lo exige cuando el profesional no confirma a tiempo y lo deja opcional en otros casos. Hoy el contrato lo devuelve siempre en `reject` y `cancel`.
-2. **"Cancelación sin aviso".** El sistema no mide el aviso. Hoy se cuentan todas las cancelaciones del cliente. Si quieren "sin aviso" de verdad, hay que definir un plazo (por ejemplo, menos de 24 horas antes de la cita).
-3. **Rubro o servicio del profesional** (`service` en `GET /api/links/:token`). `registro.html` todavía no lo pide: hay que agregarlo al registro o quitarlo de `cita.html` y `reservar.html`.
-4. **Pantalla de retorno de la pasarela** (pago exitoso o rechazado) y pantalla de **restablecer contraseña**: pendientes de diseñar en el frontend.
-5. **Duración de cada cita en `cita.html`:** hoy usa 90 minutos fijos para Google Calendar. Debe salir de `slotMinutes`.
-6. **Bloqueo de la hora:** cuántos minutos dura (sugerido: 10).
+### Resueltas
+
+1. **Rechazar o cancelar siempre devuelve el abono.** Rechazar deja la cita en `rejected`; cancelar, en `cancelled_pro`.
+2. **Reagendar no es un estado:** la cita sigue `confirmed`, con `reschedulesUsed` y la etiqueta "Reagendada".
+3. **Una sola duración de turno** por profesional (`slotMinutes`). Varios servicios con distinta duración quedan como mejora futura.
+4. **Bloqueo de la hora:** 10 minutos.
+5. **Duración en Google Calendar:** sale de `slotMinutes` (`durationMinutes` en el detalle del enlace).
+6. **Después de "Asistiré"**, el cliente todavía puede cancelar o reagendar.
+7. **Anticipación mínima de reserva:** no se configura; es el plazo de confirmación más 2 horas.
+
+### Pendientes (paso 2 del frontend)
+
+1. **Identificación del cliente por RUT:** campo `rut` en la reserva (con dígito verificador) y `noRut: true` para quien no tiene; el historial se contará por RUT, o por WhatsApp si no hay RUT.
+2. **Límite para cancelar o reagendar:** campo `cancelLimitHours` en la política (12, 24, 48 o 72). Las cancelaciones después del límite se cuentan como tardías (`history.lateCancellations`).
+3. **Anticipación mínima:** los turnos de la sección 5 deberán empezar al menos `confirmHours + 2` horas después del momento de la consulta.
+4. **Meses solo para reagendamiento:** nuevo campo en la disponibilidad para días configurados que no se abren al público.
+5. **Rubro o servicio del profesional** (`service`): agregarlo al registro.
+6. **Pantallas pendientes:** restablecer contraseña y retorno de la pasarela (pago aprobado, rechazado o pendiente).

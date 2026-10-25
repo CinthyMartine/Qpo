@@ -23,7 +23,10 @@
         <a class="app-nav__link" href="/profesional/politica.html" aria-current="page">Política</a>
         <a class="app-nav__link" href="/profesional/disponibilidad.html">Disponibilidad</a>
       </nav>
-      <a class="btn btn--sm" href="/profesional/login.html">Cerrar sesión</a>
+            <div class="app-header__session">
+        <span class="app-header__user" id="session-name"></span>
+        <button class="btn btn--sm" type="button" id="logout-button">Cerrar sesión</button>
+      </div>
     </div>
   </header>
 
@@ -35,12 +38,13 @@
     </div>
 
     <!-- Aparece al guardar -->
+         <p class="alert alert--warn" id="page-error" role="alert" tabindex="-1" hidden></p>
     <section class="card publish" id="publish-card" tabindex="-1" hidden>
       <p class="alert alert--ok" role="status">Política guardada. Tu enlace de reservas ya está activo.</p>
       <div class="publish__row">
         <code class="publish__link" id="publish-link"></code>
         <button class="btn btn--sm" type="button" id="copy-link">Copiar enlace</button>
-        <a class="btn btn--sm btn--primary" href="/reservar.html" target="_blank" rel="noopener">Ver mi página</a>
+                <a class="btn btn--sm btn--primary" id="view-page" href="/reservar.html" target="_blank" rel="noopener">Ver mi página</a>
       </div>
       <p class="field__hint">Envíaselo a tus clientes por Instagram o WhatsApp cuando acuerden el trabajo.</p>
     </section>

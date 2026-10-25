@@ -24,10 +24,15 @@
       <h1>Reserva tu hora</h1>
       <p id="intro-text">Elige un día y una hora disponibles. Para asegurar tu hora pagas un abono, que define el profesional.</p>
     </div>
+    <p class="alert alert--warn" id="page-error" role="alert" hidden></p>
 
+    <section class="card" id="not-found" hidden>
+      <h2>Esta página de reservas no existe</h2>
+      <p>Revisa que el enlace esté bien escrito o pídele al profesional que te lo envíe de nuevo.</p>
+    </section>
     <section class="pro card" id="professional" aria-label="Profesional"></section>
 
-    <section aria-labelledby="calendar-title">
+      <section id="calendar-section" aria-labelledby="calendar-title">
       <div class="cal__head">
         <button class="btn btn--sm" type="button" id="prev-month">Anterior</button>
         <h2 class="cal__title" id="calendar-title" tabindex="-1"></h2>
@@ -95,9 +100,11 @@
           <p class="field__error"></p>
         </div>
 
-        <div class="field">
+        <div class="field" data-field="reference">
           <label class="field__label" for="reference">Imagen de referencia <span class="field__optional">(opcional)</span></label>
           <input class="field__input" id="reference" name="reference" type="file" accept="image/*">
+          <p class="field__hint">Solo imágenes, máximo 5 MB.</p>
+          <p class="field__error"></p>
         </div>
 
         <div class="modal__actions">
@@ -124,7 +131,7 @@
           <span>Leí y acepto la política, incluido el registro de mi asistencia.</span>
         </label>
         <p class="field__error" id="policy-error"></p>
-
+        <p class="alert alert--warn" id="booking-error" role="alert" hidden></p>
         <div class="modal__actions">
           <button class="btn btn--primary" type="submit" id="pay-button">Pagar abono</button>
           <button class="btn" type="button" id="back-button">Volver</button>

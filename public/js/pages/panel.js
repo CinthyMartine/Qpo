@@ -1,87 +1,18 @@
 // Qupo · Panel del profesional
-import { WEEKDAYS, buildMonth, monthName, formatLong, toKey, fromKey } from '../calendar.js';
-import { formatMoney, showFieldErrors } from '../ui.js';
-
-/* ---------- Datos de ejemplo (se reemplazan por la API en la Fase 3) ---------- */
-// Para probar el caso sin abono, cambia requiresDeposit a false
-const POLICY = { requiresDeposit: true, confirmHours: 24, followupEnabled: true, followupDelayHours: 24 };
-const DEPOSIT = 15000;
-
-function at(days, time) {
-  const date = new Date();
-  const [hours, minutes] = time.split(':').map(Number);
-  date.setDate(date.getDate() + days);
-  date.setHours(hours, minutes, 0, 0);
-  return date;
-}
-
-function hoursAgo(hours) {
-  return new Date(Date.now() - hours * 3600000);
-}
-
-function appt(id, start, status, customer, detail, depositStatus, extra = {}) {
-  const item = {
-    id,
-    start,
-    status,
-    customer,
-    detail,
-    hasReference: false,
-    paidAt: hoursAgo(3),
-    deposit: { amount: DEPOSIT, status: depositStatus, refundedAt: null, refundReason: '' },
-    ...extra,
-  };
-  // Sin abono: la cita no tiene abono (en la API real llegará deposit: null)
-  if (!POLICY.requiresDeposit) item.deposit = null;
-  return item;
-}
-
-const ANA = { fullName: 'Ana Pérez', whatsapp: '+56912345678', email: 'ana.perez@correo.cl', instagram: '@anaperez', channel: 'whatsapp' };
-const CAMILA = { fullName: 'Camila Rojas', whatsapp: '+56987654321', email: 'camila.rojas@correo.cl', instagram: '', channel: 'whatsapp' };
-const DIEGO = { fullName: 'Diego Soto', whatsapp: '+56955512345', email: 'diego.soto@correo.cl', instagram: '@diegosoto', channel: 'email' };
-const VALENTINA = { fullName: 'Valentina Muñoz', whatsapp: '+56944433221', email: 'vale.munoz@correo.cl', instagram: '@valemunoz', channel: 'whatsapp' };
-const JOAQUIN = { fullName: 'Joaquín Díaz', whatsapp: '+56933322110', email: 'joaquin.diaz@correo.cl', instagram: '', channel: 'whatsapp' };
-const SOFIA = { fullName: 'Sofía Núñez', whatsapp: '+56922211009', email: 'sofia.nunez@correo.cl', instagram: '@sofinunez', channel: 'email' };
-const MATIAS = { fullName: 'Matías Vega', whatsapp: '+56911100998', email: 'matias.vega@correo.cl', instagram: '', channel: 'whatsapp' };
-const ISIDORA = { fullName: 'Isidora Paz', whatsapp: '+56900099887', email: 'isidora.paz@correo.cl', instagram: '@isipaz', channel: 'whatsapp' };
-const TOMAS = { fullName: 'Tomás Fuentes', whatsapp: '+56999988776', email: 'tomas.fuentes@correo.cl', instagram: '', channel: 'email' };
-const FERNANDA = { fullName: 'Fernanda Lagos', whatsapp: '+56988877665', email: 'fer.lagos@correo.cl', instagram: '@ferlagos', channel: 'whatsapp' };
-const PABLO = { fullName: 'Pablo Araya', whatsapp: '+56977766554', email: 'pablo.araya@correo.cl', instagram: '', channel: 'whatsapp' };
-const RENATA = { fullName: 'Renata Silva', whatsapp: '+56966655443', email: 'renata.silva@correo.cl', instagram: '@renatasilva', channel: 'whatsapp' };
-
-const appointments = [
-  appt(1, at(-40, '11:30'), 'done', ANA, 'Tatuaje pequeño de luna en la muñeca.', 'used'),
-  appt(2, at(-20, '15:30'), 'no_show', ANA, 'Retoque de la luna.', 'lost'),
-  appt(3, at(-10, '10:00'), 'cancelled_client', ANA, 'Sesión de color en el antebrazo.', 'lost'),
-  appt(4, at(2, '11:30'), 'awaiting', ANA, 'Tatuaje de mariposa en color negro, en el antebrazo, de 5 centímetros. Adjunto imagen de referencia.', 'active', { hasReference: true, paidAt: hoursAgo(2) }),
-  appt(5, at(1, '15:30'), 'awaiting', CAMILA, 'Frase pequeña en la costilla, letra cursiva: "ahora o nunca".', 'active', { paidAt: hoursAgo(20) }),
-  appt(6, at(4, '14:00'), 'confirmed', DIEGO, 'Cover de un tatuaje antiguo en el hombro, estilo tradicional.', 'active', { hasReference: true }),
-  appt(7, at(-60, '14:00'), 'done', DIEGO, 'Primer tatuaje: ancla en el tobillo.', 'used'),
-  appt(8, at(-30, '14:00'), 'done', DIEGO, 'Retoque del ancla.', 'used'),
-  appt(9, at(-1, '17:00'), 'confirmed', VALENTINA, 'Línea fina de flores en el costado.', 'active'),
-  appt(10, at(-50, '12:00'), 'done', VALENTINA, 'Pequeña estrella detrás de la oreja.', 'used'),
-  appt(11, at(1, '10:00'), 'attended', JOAQUIN, 'Tatuaje de brújula en el pecho, de 8 centímetros.', 'active'),
-  appt(12, at(-3, '11:30'), 'confirmed', SOFIA, 'Letras pequeñas en el dedo.', 'active'),
-  appt(13, at(-5, '10:00'), 'done', MATIAS, 'Geométrico en el antebrazo.', 'used'),
-  appt(14, at(-7, '14:00'), 'no_show', ISIDORA, 'Tatuaje de gato en la pierna.', 'lost'),
-  appt(15, at(-2, '15:30'), 'cancelled_client', TOMAS, 'Dragón pequeño en el hombro.', 'lost'),
-  appt(16, at(-9, '17:00'), 'cancelled_pro', FERNANDA, 'Tatuaje de ola en la muñeca.', 'refunded', {
-    deposit: { amount: DEPOSIT, status: 'refunded', refundedAt: at(-9, '12:00'), refundReason: 'Imprevisto del estudio.' },
-  }),
-  appt(17, at(6, '11:30'), 'rescheduled', PABLO, 'Sol minimalista en el codo.', 'active'),
-  appt(18, at(-12, '10:00'), 'done', RENATA, 'Rama de olivo en el antebrazo.', 'used'),
-];
-
+import { appointments as appointmentsApi, policy as policyApi } from '../api.js';
+import { WEEKDAYS, buildMonth, monthName, formatLong, toKey, fromKey, toChileDate, nowInChile } from '../calendar.js';
+import { formatMoney, showFieldErrors, showApiError, setBusy } from '../ui.js';
+import { setupProfessionalPage } from '../session.js';
 /* ---------- Textos y estilos de cada estado ---------- */
 const STATUS = {
   awaiting: ['badge badge--pending', 'En espera de confirmación'],
   confirmed: ['badge badge--info', 'Confirmada'],
   attended: ['badge badge--info', 'Asistencia confirmada'],
-  rescheduled: ['badge badge--info', 'Reagendada'],
   done: ['badge badge--ok', 'Realizada'],
   no_show: ['badge badge--warn', 'No asistió'],
   cancelled_client: ['badge', 'Cancelada por el cliente'],
   cancelled_pro: ['badge', 'Cancelada por ti'],
+  rejected: ['badge', 'Rechazada'],
 };
 
 const DEPOSIT_STATUS = {
@@ -96,15 +27,16 @@ const CHIP_TONE = {
   awaiting: 'pending',
   confirmed: 'info',
   attended: 'info',
-  rescheduled: 'info',
   done: 'ok',
   no_show: 'warn',
   cancelled_client: 'muted',
   cancelled_pro: 'muted',
+  rejected: 'muted',
 };
 
-const OPEN_STATUSES = ['confirmed', 'attended', 'rescheduled'];
-const CLOSED_STATUSES = ['done', 'no_show', 'cancelled_client', 'cancelled_pro'];
+// Reagendar no es un estado: la cita sigue "confirmed" o "attended" y cambia de fecha
+const OPEN_STATUSES = ['confirmed', 'attended'];
+const CLOSED_STATUSES = ['done', 'no_show', 'cancelled_client', 'cancelled_pro', 'rejected'];
 
 /* ---------- Utilidades ---------- */
 const $ = (id) => document.getElementById(id);
@@ -133,8 +65,52 @@ function sortByStart(list) {
   return [...list].sort((x, y) => x.start - y.start);
 }
 
+// Solo se aceptan enlaces web o imágenes incrustadas (nunca "javascript:")
+function safeUrl(url) {
+  if (!url) return null;
+  if (url.startsWith('data:image/')) return url;
+  try {
+    const parsed = new URL(url, window.location.origin);
+    return ['https:', 'http:'].includes(parsed.protocol) ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/* ---------- Estado ---------- */
+const today = nowInChile();
+const view = { year: today.getFullYear(), month: today.getMonth() };
+let filter = 'all';
+let selectedDay = null; // "2026-11-05"
+let pending = null;     // acción esperando confirmación en la ventana
+
+const store = new Map(); // id -> cita (con fechas ya convertidas a hora de Chile)
+let appointments = [];   // citas del mes visible + pendientes de cualquier mes
+let summary = null;      // resumen del mes visible (lo calcula la API)
+let settings = { requiresDeposit: true, followupEnabled: false, followupDelay: 24 };
+
+const monthKey = () => `${view.year}-${String(view.month + 1).padStart(2, '0')}`;
+
+// Las fechas llegan como texto ISO en UTC: se convierten a fecha y hora de Chile
+function normalize(a) {
+  return {
+    ...a,
+    start: toChileDate(a.start),
+    paidAt: a.paidAt ? toChileDate(a.paidAt) : null,
+    confirmDeadline: a.confirmDeadline ? toChileDate(a.confirmDeadline) : null,
+    deposit: a.deposit
+      ? { ...a.deposit, refundedAt: a.deposit.refundedAt ? toChileDate(a.deposit.refundedAt) : null }
+      : null,
+  };
+}
+
+function addAppointments(list) {
+  list.forEach((a) => store.set(a.id, normalize(a)));
+  appointments = [...store.values()];
+}
+
 function isPast(a) {
-  return a.start < new Date();
+  return a.start < nowInChile();
 }
 
 function needsClosing(a) {
@@ -153,13 +129,6 @@ const MATCH = Object.fromEntries(FILTERS.map(([key, , test]) => [key, test]));
 // Estos dos son tareas pendientes: se muestran de todos los meses
 const GLOBAL_FILTERS = ['awaiting', 'toclose'];
 
-/* ---------- Estado ---------- */
-const today = new Date();
-const view = { year: today.getFullYear(), month: today.getMonth() };
-let filter = 'all';
-let selectedDay = null; // "2026-11-05"
-let pending = null;     // acción esperando confirmación en la ventana
-
 function monthAppointments() {
   return appointments.filter((a) => a.start.getFullYear() === view.year && a.start.getMonth() === view.month);
 }
@@ -169,22 +138,19 @@ function visibleAppointments() {
   return sortByStart(base.filter(MATCH[filter]).filter((a) => !selectedDay || toKey(a.start) === selectedDay));
 }
 
-/* ---------- Historial del cliente ---------- */
-// Se cuenta por número de WhatsApp (el mismo número = el mismo cliente).
+/* ---------- Historial del cliente (lo calcula la API) ---------- */
 function historyBadge(a) {
-  const own = appointments.filter((item) => item.customer.whatsapp === a.customer.whatsapp);
-  const noShows = own.filter((item) => item.status === 'no_show').length;
-  const cancels = own.filter((item) => item.status === 'cancelled_client').length;
+  const { total = 1, noShows = 0, cancellations = 0 } = a.history || {};
 
-  if (own.length === 1 && noShows === 0 && cancels === 0) {
+  if (total <= 1 && noShows === 0 && cancellations === 0) {
     return el('span', 'badge badge--info', 'Cliente nuevo');
   }
 
-  const parts = [plural(own.length, 'cita', 'citas')];
+  const parts = [plural(total, 'cita', 'citas')];
   if (noShows) parts.push(plural(noShows, 'inasistencia', 'inasistencias'));
-  if (cancels) parts.push(plural(cancels, 'cancelación', 'cancelaciones'));
+  if (cancellations) parts.push(plural(cancellations, 'cancelación', 'cancelaciones'));
 
-  const badge = el('span', noShows || cancels ? 'badge badge--warn' : 'badge', parts.join(' · '));
+  const badge = el('span', noShows || cancellations ? 'badge badge--warn' : 'badge', parts.join(' · '));
   badge.title = 'Historial de este cliente contigo. Es solo informativo.';
   return badge;
 }
@@ -236,26 +202,20 @@ function renderMonth() {
 }
 
 function renderStats() {
-  const month = monthAppointments();
-  const count = (status) => month.filter((a) => a.status === status).length;
-  const total = (items) => items.reduce((sum, a) => sum + (a.deposit?.amount ?? 0), 0);
-  const byDeposit = (status) => month.filter((a) => a.deposit?.status === status);
+  const s = summary || { done: 0, noShow: 0, cancelled: 0, depositsCollected: 0, depositsLost: 0, depositsRefunded: 0 };
 
   const stats = [
-    ['Citas realizadas', count('done')],
-    ['Inasistencias', count('no_show')],
-    ['Cancelaciones', count('cancelled_client') + count('cancelled_pro')],
-    ...(POLICY.requiresDeposit ? [
-      ['Abonos cobrados', formatMoney(total(month))],
-      ['Abonos perdidos', formatMoney(total(byDeposit('lost')))],
-      ['Abonos devueltos', formatMoney(total(byDeposit('refunded')))],
+    ['Citas realizadas', s.done],
+    ['Inasistencias', s.noShow],
+    ['Cancelaciones', s.cancelled],
+    ...(settings.requiresDeposit ? [
+      ['Abonos cobrados', formatMoney(s.depositsCollected)],
+      ['Abonos perdidos', formatMoney(s.depositsLost)],
+      ['Abonos devueltos', formatMoney(s.depositsRefunded)],
     ] : []),
   ];
 
-  // Nota que explica los abonos (opcional: solo si le pusiste id="stats-note" en panel.html)
-  const note = $('stats-note');
-  if (note) note.hidden = !POLICY.requiresDeposit;
-
+  $('stats-note').hidden = !settings.requiresDeposit;
   $('stats').replaceChildren(...stats.map(([label, value]) => {
     const box = el('div', 'stat');
     box.append(el('dt', 'stat__label', label), el('dd', 'stat__value', String(value)));
@@ -270,6 +230,7 @@ function renderCalendar() {
     const key = toKey(a.start);
     byDay.set(key, [...(byDay.get(key) || []), a]);
   });
+  const todayKey = toKey(nowInChile());
 
   $('cal-grid').replaceChildren(...buildMonth(view.year, view.month).map((date) => {
     if (!date) return el('div', 'pcal__cell pcal__cell--empty');
@@ -281,7 +242,7 @@ function renderCalendar() {
     cell.dataset.date = key;
     cell.setAttribute('aria-pressed', String(key === selectedDay));
     cell.setAttribute('aria-label', `${formatLong(date)}: ${items.length === 0 ? 'sin citas' : plural(items.length, 'cita', 'citas')}`);
-    if (key === toKey(new Date())) cell.classList.add('pcal__cell--today');
+    if (key === todayKey) cell.classList.add('pcal__cell--today');
     if (key === selectedDay) cell.classList.add('pcal__cell--selected');
 
     cell.append(el('span', 'pcal__day', String(date.getDate())));
@@ -321,6 +282,7 @@ function renderItem(a) {
 
   const head = el('div', 'appt-item__head');
   head.append(el('h3', 'appt-item__name', a.customer.fullName), el('span', ...STATUS[a.status]));
+  if (a.reschedulesUsed > 0) head.append(el('span', 'badge', 'Reagendada'));
   if (a.deposit) head.append(el('span', ...DEPOSIT_STATUS[a.deposit.status]));
   head.append(historyBadge(a));
 
@@ -331,10 +293,19 @@ function renderItem(a) {
   const body = el('div', 'appt-item__body');
   body.append(head, el('p', 'appt-item__meta', contact.join(' · ')), el('p', 'appt-item__detail', a.detail));
 
-  if (a.hasReference) body.append(el('p', 'appt-item__note', 'Incluye imagen de referencia.'));
+  const referenceUrl = safeUrl(a.referenceUrl);
+  if (referenceUrl) {
+    const link = el('a', 'link', 'Ver imagen de referencia');
+    link.href = referenceUrl;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    const note = el('p', 'appt-item__note');
+    note.append(link);
+    body.append(note);
+  }
 
-  if (a.status === 'awaiting') {
-    const deadline = new Date(a.paidAt.getTime() + POLICY.confirmHours * 3600000);
+  if (a.status === 'awaiting' && a.confirmDeadline) {
+    const deadline = a.confirmDeadline;
     body.append(el('p', 'appt-item__note', `Confirma antes del ${formatLong(deadline)} a las ${timeText(deadline)}. Si no, ${a.deposit ? 'el abono se devuelve solo.' : 'la reserva se cancela sola.'}`));
   }
   if (needsClosing(a)) {
@@ -389,7 +360,7 @@ function render() {
   renderList();
 }
 
-/* ---------- Aviso emergente ---------- */
+/* ---------- Avisos ---------- */
 let toastTimer;
 function showToast(message) {
   const toast = $('toast');
@@ -399,16 +370,13 @@ function showToast(message) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, 4500);
 }
 
-/* ---------- Acciones sobre una cita ---------- */
-function cancelByProfessional(a, reason) {
-  a.status = 'cancelled_pro';
-  if (a.deposit) {
-    a.deposit.status = 'refunded';
-    a.deposit.refundedAt = new Date();
-    a.deposit.refundReason = reason;
-  }
+function showPageError(error) {
+  const box = $('page-error');
+  box.textContent = error.message;
+  box.hidden = false;
 }
 
+/* ---------- Acciones sobre una cita ---------- */
 const ACTIONS = {
   reject: (a) => ({
     title: 'Rechazar reserva',
@@ -418,12 +386,10 @@ const ACTIONS = {
     reason: true,
     label: 'Rechazar reserva',
     danger: true,
-    apply: (reason) => {
-      cancelByProfessional(a, reason);
-      return a.deposit
-        ? `Reserva rechazada. Abono devuelto a ${firstName(a)}.`
-        : `Reserva rechazada. Avisamos a ${firstName(a)}.`;
-    },
+    run: (reason) => appointmentsApi.reject(a.id, reason),
+    message: a.deposit
+      ? `Reserva rechazada. Abono devuelto a ${firstName(a)}.`
+      : `Reserva rechazada. Avisamos a ${firstName(a)}.`,
   }),
   cancel: (a) => ({
     title: 'Cancelar cita',
@@ -433,26 +399,21 @@ const ACTIONS = {
     reason: true,
     label: 'Cancelar cita',
     danger: true,
-    apply: (reason) => {
-      cancelByProfessional(a, reason);
-      return a.deposit
-        ? `Cita cancelada. Abono devuelto a ${firstName(a)}.`
-        : `Cita cancelada. Avisamos a ${firstName(a)}.`;
-    },
+    run: (reason) => appointmentsApi.cancel(a.id, reason),
+    message: a.deposit
+      ? `Cita cancelada. Abono devuelto a ${firstName(a)}.`
+      : `Cita cancelada. Avisamos a ${firstName(a)}.`,
   }),
   done: (a) => ({
     title: 'Marcar como realizada',
-    text: POLICY.followupEnabled
-      ? `${a.deposit ? 'El abono pasa a “usado” y se' : 'Se'} enviará el mensaje de seguimiento ${POLICY.followupDelayHours} horas después.`
+    text: settings.followupEnabled
+      ? `${a.deposit ? 'El abono pasa a “usado” y se' : 'Se'} enviará el mensaje de seguimiento ${settings.followupDelay} horas después.`
       : (a.deposit ? 'El abono pasa a “usado”.' : 'La cita queda como realizada.'),
     reason: false,
     label: 'Sí, fue realizada',
     danger: false,
-    apply: () => {
-      a.status = 'done';
-      if (a.deposit) a.deposit.status = 'used';
-      return POLICY.followupEnabled ? 'Cita realizada. Mensaje de seguimiento programado.' : 'Cita marcada como realizada.';
-    },
+    run: () => appointmentsApi.complete(a.id),
+    message: settings.followupEnabled ? 'Cita realizada. Mensaje de seguimiento programado.' : 'Cita marcada como realizada.',
   }),
   noshow: (a) => ({
     title: 'Marcar como “No asistió”',
@@ -460,11 +421,8 @@ const ACTIONS = {
     reason: false,
     label: 'Sí, no asistió',
     danger: true,
-    apply: () => {
-      a.status = 'no_show';
-      if (a.deposit) a.deposit.status = 'lost';
-      return `Inasistencia registrada para ${firstName(a)}.`;
-    },
+    run: () => appointmentsApi.noShow(a.id),
+    message: `Inasistencia registrada para ${firstName(a)}.`,
   }),
   refund: (a) => ({
     title: 'Devolver abono',
@@ -472,24 +430,37 @@ const ACTIONS = {
     reason: true,
     label: 'Devolver abono',
     danger: false,
-    apply: (reason) => {
-      a.deposit.status = 'refunded';
-      a.deposit.refundedAt = new Date();
-      a.deposit.refundReason = reason;
-      return `Abono devuelto a ${firstName(a)}. Quedó registrado el motivo.`;
-    },
+    run: (reason) => appointmentsApi.refund(a.id, reason),
+    message: `Abono devuelto a ${firstName(a)}. Quedó registrado el motivo.`,
   }),
 };
 
-function confirmAppointment(a) {
-  a.status = 'confirmed';
-  render();
-  showToast(`Reserva confirmada. Le avisamos a ${firstName(a)} por WhatsApp y correo.`);
+// Después de una acción, el resumen del mes cambia: se vuelve a pedir
+async function refreshSummary() {
+  try {
+    summary = await appointmentsApi.summary(monthKey());
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+async function confirmAppointment(a, button) {
+  setBusy(button, true, 'Confirmando…');
+  try {
+    const { appointment } = await appointmentsApi.confirm(a.id);
+    addAppointments([appointment]);
+    render();
+    showToast(`Reserva confirmada. Le avisamos a ${firstName(a)} por WhatsApp y correo.`);
+  } catch (error) {
+    setBusy(button, false);
+    showToast(error.message);
+  }
 }
 
 /* ---------- Ventana de acción ---------- */
 const modal = $('action-modal');
 const actionForm = $('action-form');
+const actionError = $('action-error');
 
 function openAction(type, a) {
   const config = ACTIONS[type](a);
@@ -501,6 +472,7 @@ function openAction(type, a) {
   $('reason-field').hidden = !config.reason;
   actionForm.reset();
   showFieldErrors(actionForm, {});
+  actionError.hidden = true;
 
   const confirm = $('action-confirm');
   confirm.textContent = config.label;
@@ -518,9 +490,10 @@ function closeAction() {
   $('list-title').focus();
 }
 
-actionForm.addEventListener('submit', (event) => {
+actionForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!pending) return;
+  actionError.hidden = true;
 
   const reason = actionForm.elements.reason.value.trim();
   if (pending.reason && reason.length < 3) {
@@ -528,10 +501,24 @@ actionForm.addEventListener('submit', (event) => {
     return;
   }
 
-  const message = pending.apply(reason);
+  const action = pending;
+  const button = $('action-confirm');
+  setBusy(button, true, 'Guardando…');
+
+  try {
+    const { appointment } = await action.run(reason);
+    addAppointments([appointment]);
+    await refreshSummary();
+  } catch (error) {
+    showApiError(actionForm, error, actionError);
+    return;
+  } finally {
+    setBusy(button, false);
+  }
+
   closeAction();
   render();
-  showToast(message);
+  showToast(action.message);
 });
 
 modal.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', closeAction));
@@ -545,10 +532,10 @@ $('appt-list').addEventListener('click', (event) => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
 
-  const appointment = appointments.find((item) => item.id === Number(button.dataset.id));
+  const appointment = store.get(Number(button.dataset.id));
   if (!appointment) return;
 
-  if (button.dataset.action === 'confirm') confirmAppointment(appointment);
+  if (button.dataset.action === 'confirm') confirmAppointment(appointment, button);
   else openAction(button.dataset.action, appointment);
 });
 
@@ -578,18 +565,72 @@ $('cal-grid').addEventListener('click', (event) => {
   if (selectedDay) $('list-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
+/* ---------- Cambiar de mes: pide las citas y el resumen de ese mes ---------- */
+async function loadMonth() {
+  const key = monthKey();
+  $('prev-month').disabled = true;
+  $('next-month').disabled = true;
+
+  try {
+    const [{ appointments: list }, monthSummary] = await Promise.all([
+      appointmentsApi.list({ month: key }),
+      appointmentsApi.summary(key),
+    ]);
+    if (key !== monthKey()) return; // ya se cambió a otro mes mientras cargaba
+    addAppointments(list);
+    summary = monthSummary;
+  } catch (error) {
+    showPageError(error);
+  } finally {
+    $('prev-month').disabled = false;
+    $('next-month').disabled = false;
+  }
+  render();
+}
+
 function changeMonth(step) {
   view.month += step;
   if (view.month < 0) { view.month = 11; view.year -= 1; }
   if (view.month > 11) { view.month = 0; view.year += 1; }
   selectedDay = null;
+  summary = null;
   if (GLOBAL_FILTERS.includes(filter)) filter = 'all';
   render();
+  loadMonth();
 }
 
 $('prev-month').addEventListener('click', () => changeMonth(-1));
 $('next-month').addEventListener('click', () => changeMonth(1));
 
 /* ---------- Inicio ---------- */
-$('cal-weekdays').innerHTML = WEEKDAYS.map((day) => `<div>${day}</div>`).join('');
-render();
+async function loadSettings() {
+  try {
+    const { policy } = await policyApi.get();
+    settings = {
+      requiresDeposit: policy.requiresDeposit,
+      followupEnabled: Boolean(policy.followup?.enabled),
+      followupDelay: policy.followup?.delay ?? 24,
+    };
+  } catch (error) {
+    if (error.status !== 404) throw error; // 404: aún no define su política
+  }
+}
+
+async function init() {
+  $('cal-weekdays').innerHTML = WEEKDAYS.map((day) => `<div>${day}</div>`).join('');
+  render();
+
+  try {
+    const [, pendingResult] = await Promise.all([
+      loadSettings(),
+      appointmentsApi.list({ filter: 'pending' }),
+    ]);
+    addAppointments(pendingResult.appointments);
+  } catch (error) {
+    showPageError(error);
+  }
+  await loadMonth();
+}
+
+setupProfessionalPage();
+init();

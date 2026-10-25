@@ -128,3 +128,30 @@ export function formatDuration(minutes) {
   if (hours === 0) return `${rest} min`;
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
+
+// Muestra un error de la API en un formulario.
+// Si el error trae mensajes por campo que existen en el formulario, se muestran bajo cada campo.
+// Si no, se muestra el mensaje general en la caja indicada (box).
+export function showApiError(form, error, box) {
+  const fields = error?.fields || {};
+  const matchesForm = form
+    ? [...form.querySelectorAll('[data-field]')].some((field) => fields[field.dataset.field])
+    : false;
+
+  if (form) showFieldErrors(form, matchesForm ? fields : {});
+  if (box) {
+    box.textContent = matchesForm ? '' : (error?.message || 'Ocurrió un error inesperado. Inténtalo de nuevo.');
+    box.hidden = matchesForm;
+  }
+}
+
+// Desactiva un botón mientras se espera la respuesta y luego le devuelve su texto.
+export function setBusy(button, busy, busyText = 'Guardando…') {
+  if (busy) {
+    button.dataset.idleText = button.textContent;
+    button.textContent = busyText;
+  } else if (button.dataset.idleText) {
+    button.textContent = button.dataset.idleText;
+  }
+  button.disabled = busy;
+}

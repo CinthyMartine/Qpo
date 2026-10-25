@@ -23,7 +23,10 @@
         <a class="app-nav__link" href="/profesional/politica.html">Política</a>
         <a class="app-nav__link" href="/profesional/disponibilidad.html">Disponibilidad</a>
       </nav>
-      <a class="btn btn--sm" href="/profesional/login.html">Cerrar sesión</a>
+            <div class="app-header__session">
+        <span class="app-header__user" id="session-name"></span>
+        <button class="btn btn--sm" type="button" id="logout-button">Cerrar sesión</button>
+      </div>
     </div>
   </header>
 
@@ -32,7 +35,7 @@
       <h1>Panel</h1>
       <p class="page-head__lead">Confirma reservas, cierra tus citas y revisa cómo va tu mes.</p>
     </div>
-
+    <p class="alert alert--warn" id="page-error" role="alert" hidden></p>
     <section class="card todo" id="todo" aria-label="Pendientes"></section>
 
     <div class="month-bar">
@@ -44,7 +47,7 @@
     <section class="panel-section" aria-labelledby="summary-title">
       <h2 class="section__title" id="summary-title">Resumen del mes</h2>
       <dl class="stat-grid" id="stats"></dl>
-      <p class="field__hint">Cobrados: total de abonos pagados por las citas del mes. Perdidos: abonos que el cliente perdió por no asistir o cancelar. Devueltos: abonos que se devolvieron.</p>
+            <p class="field__hint" id="stats-note">Cobrados: total de abonos pagados por las citas del mes. Perdidos: abonos que el cliente perdió por no asistir o cancelar. Devueltos: abonos que se devolvieron.</p>
     </section>
 
     <section class="pcal" aria-label="Calendario del mes">
@@ -76,6 +79,7 @@
           <p class="field__hint">Queda en el registro junto con la fecha.</p>
           <p class="field__error"></p>
         </div>
+                <p class="alert alert--warn" id="action-error" role="alert" hidden></p>
         <div class="modal__actions">
           <button class="btn btn--primary" type="submit" id="action-confirm"></button>
           <button class="btn" type="button" data-close>Volver</button>

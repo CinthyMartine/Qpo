@@ -67,11 +67,6 @@
           <button class="btn btn--primary btn--block auth__submit" type="submit" id="login-button">Entrar</button>
         </form>
 
-        <div class="auth__done" id="login-done" hidden>
-          <p class="alert alert--ok">Sesión iniciada.</p>
-          <a class="btn btn--primary btn--block" href="/profesional/panel.html">Ir a mi panel</a>
-        </div>
-
         <p class="auth__switch">¿Aún no tienes cuenta? <a href="/profesional/registro.html">Crear cuenta</a></p>
       </div>
     </main>
@@ -85,13 +80,14 @@
 
       <form id="recovery-form" novalidate>
         <p>Escribe el correo de tu cuenta y te enviaremos instrucciones para crear una contraseña nueva.</p>
+        <p class="alert alert--warn" id="recovery-error" role="alert" hidden></p>
         <div class="field" data-field="recoveryEmail">
           <label class="field__label" for="recoveryEmail">Correo</label>
           <input class="field__input" id="recoveryEmail" name="recoveryEmail" type="email" autocomplete="email">
           <p class="field__error"></p>
         </div>
         <div class="modal__actions">
-          <button class="btn btn--primary" type="submit">Enviar instrucciones</button>
+            <button class="btn btn--primary" type="submit" id="recovery-button">Enviar instrucciones</button>
           <button class="btn" type="button" data-close>Cancelar</button>
         </div>
       </form>

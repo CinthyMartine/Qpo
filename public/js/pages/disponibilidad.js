@@ -1,7 +1,8 @@
 // Qupo · Disponibilidad del profesional
+import { availability as availabilityApi } from '../api.js';
 import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey, buildSlots, timeToMinutes } from '../calendar.js';
-import { formatDuration } from '../ui.js';
-
+import { formatDuration, setBusy } from '../ui.js';
+import { setupProfessionalPage } from '../session.js';
 const $ = (id) => document.getElementById(id);
 
 // Crea un elemento. El texto siempre va como textContent (nunca como HTML).
@@ -135,6 +136,17 @@ function readTemplate() {
       start: row.querySelector('[data-role="start"]').value,
       end: row.querySelector('[data-role="end"]').value,
     };
+  });
+}
+
+// Pone en pantalla un horario base guardado
+function fillTemplate(weekly) {
+  weekly.forEach(({ dayOfWeek, isOpen, startTime, endTime }) => {
+    const row = templateBox.querySelector(`.day[data-day="${dayOfWeek}"]`);
+    if (!row) return;
+    row.querySelector('[data-role="open"]').checked = isOpen;
+    row.querySelector('[data-role="start"]').value = startTime;
+    row.querySelector('[data-role="end"]').value = endTime;
   });
 }
 
@@ -611,16 +623,35 @@ function findProblems() {
   return null;
 }
 
+// Esta es la forma de la disponibilidad que se envía a la API
 function buildPayload() {
   const open = openMonths();
   return {
     slotMinutes: state.duration,
+    weeklyTemplate: readTemplate().map(({ id, open: isOpen, start, end }) => ({
+      dayOfWeek: id,
+      isOpen,
+      startTime: start,
+      endTime: end,
+    })),
     months: open,
     days: [...state.days.entries()]
       .filter(([key]) => open.includes(key.slice(0, 7)) && isEditable(fromKey(key)))
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, entry]) => ({ date, startTime: entry.start, endTime: entry.end })),
   };
+}
+
+// Pone en pantalla una disponibilidad guardada
+function applySaved(saved) {
+  state.duration = saved.slotMinutes;
+  form.elements.duration.value = String(saved.slotMinutes);
+  if (saved.weeklyTemplate) fillTemplate(saved.weeklyTemplate);
+
+  // Los meses que ya pasaron no se muestran
+  state.months = new Set(saved.months.filter((key) => MONTH_OPTIONS.includes(key)));
+  state.days = new Map(saved.days.map(({ date, startTime, endTime }) => [date, { start: startTime, end: endTime }]));
+  fixView();
 }
 
 form.addEventListener('submit', async (event) => {
@@ -639,15 +670,18 @@ form.addEventListener('submit', async (event) => {
   }
 
   const button = $('save-button');
-  button.disabled = true;
-  button.textContent = 'Guardando…';
-  await new Promise((resolve) => setTimeout(resolve, 800)); // simula la API (Fase 3)
-
   const payload = buildPayload();
-  console.log('Esto es lo que recibirá la API:', payload);
+  setBusy(button, true, 'Guardando…');
 
-  button.disabled = false;
-  button.textContent = 'Guardar disponibilidad';
+  try {
+    await availabilityApi.save(payload);
+  } catch (error) {
+    showError([error.message]);
+    return;
+  } finally {
+    setBusy(button, false);
+  }
+
   const saved = $('saved');
   saved.textContent = `Agenda guardada: ${plural(payload.months.length, 'mes abierto', 'meses abiertos')}, ` +
     `${plural(payload.days.length, 'día', 'días')} con horario. Las citas que ya tienes no se modifican.`;
@@ -655,10 +689,39 @@ form.addEventListener('submit', async (event) => {
   saved.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
-/* ---------- Inicio ---------- */
-$('editor-weekdays').innerHTML = WEEKDAYS.map((day) => `<div>${day}</div>`).join('');
-$('mini-weekdays').innerHTML = WEEKDAYS.map((day) => `<div>${day.charAt(0)}</div>`).join('');
+/* ---------- Inicio: carga la disponibilidad guardada ---------- */
+async function loadAvailability() {
+  try {
+    return await availabilityApi.get();
+  } catch (error) {
+    if (error.status === 404) return null; // cuenta nueva: aún no tiene disponibilidad
+    throw error;
+  }
+}
 
-MONTH_OPTIONS.slice(0, DEFAULT_OPEN_MONTHS).forEach((key) => setMonthOpen(key, true));
-refresh();
-$('saved').hidden = true;
+async function init() {
+  $('editor-weekdays').innerHTML = WEEKDAYS.map((day) => `<div>${day}</div>`).join('');
+  $('mini-weekdays').innerHTML = WEEKDAYS.map((day) => `<div>${day.charAt(0)}</div>`).join('');
+
+  const button = $('save-button');
+  button.disabled = true;
+
+  try {
+    const saved = await loadAvailability();
+    if (saved) {
+      applySaved(saved);
+    } else {
+      // Primera vez: se abren los primeros meses con el horario base
+      MONTH_OPTIONS.slice(0, DEFAULT_OPEN_MONTHS).forEach((key) => setMonthOpen(key, true));
+    }
+  } catch (error) {
+    showError([error.message]);
+  }
+
+  button.disabled = false;
+  ensurePreviewDay();
+  refresh();
+}
+
+setupProfessionalPage();
+init();

@@ -1,14 +1,17 @@
 // Qupo · Registro del profesional
-import { isEmail, slugify, showFieldErrors, setupPasswordToggles } from '../ui.js';
+import { auth } from '../api.js';
+import { isEmail, slugify, showFieldErrors, showApiError, setBusy, setupPasswordToggles } from '../ui.js';
 
 setupPasswordToggles();
 
 const $ = (id) => document.getElementById(id);
 const form = $('register-form');
 const slugInput = form.elements.slug;
+const formError = $('form-error');
 
-// Enlaces que ya existen (simulado; la verificación real la hará la API)
-const TAKEN_SLUGS = ['admin', 'qupo', 'estudio-ejemplo'];
+// Palabras que chocan con rutas del sitio (docs/api.md, sección 3).
+// El servidor también las rechaza; aquí solo se avisa antes de enviar.
+const RESERVED_SLUGS = ['api', 'admin', 'qupo', 'profesional', 'css', 'js', 'img', 'cita', 'reservar', 'index', 'design-system'];
 
 let slugEdited = false;
 
@@ -50,8 +53,8 @@ function validate() {
 
   if (slug.length < 3 || slug.length > 40) {
     errors.slug = 'Tu enlace debe tener entre 3 y 40 caracteres.';
-  } else if (TAKEN_SLUGS.includes(slug)) {
-    errors.slug = 'Ese enlace ya está en uso. Prueba con otro.';
+  } else if (RESERVED_SLUGS.includes(slug)) {
+    errors.slug = 'Ese enlace no está disponible. Prueba con otro.';
   }
 
   return errors;
@@ -59,15 +62,28 @@ function validate() {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  formError.hidden = true;
+
   const errors = validate();
   showFieldErrors(form, errors);
   if (Object.keys(errors).length > 0) return;
 
+  const values = form.elements;
   const button = $('register-button');
-  button.disabled = true;
-  button.textContent = 'Creando cuenta…';
-  await new Promise((resolve) => setTimeout(resolve, 900)); // simula la API (Fase 3)
+  setBusy(button, true, 'Creando cuenta…');
 
-  $('register-panel').hidden = true;
-  $('register-done').hidden = false;
+  try {
+    await auth.register({
+      businessName: values.businessName.value.trim(),
+      email: values.email.value.trim(),
+      password: values.password.value,
+      slug: slugify(values.slug.value),
+    });
+    $('register-panel').hidden = true;
+    $('register-done').hidden = false;
+  } catch (error) {
+    showApiError(form, error, formError);
+  } finally {
+    setBusy(button, false);
+  }
 });
