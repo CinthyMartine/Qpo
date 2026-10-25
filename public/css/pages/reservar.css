@@ -215,3 +215,22 @@
 .next-steps li {
   margin-bottom: var(--space-2);
 }
+
+
+/* Tiempo del bloqueo de la hora */
+.hold-timer {
+  width: fit-content;
+  margin: 0 var(--space-6) var(--space-4) 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-stub);
+  color: var(--color-on-stub);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums; /* los números no "saltan" al cambiar */
+}
+
+.hold-timer--low {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}

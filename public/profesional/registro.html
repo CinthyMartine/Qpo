@@ -52,6 +52,24 @@
               <p class="field__error"></p>
             </div>
 
+            <div class="field" data-field="service">
+              <label class="field__label" for="service">Rubro o servicio</label>
+              <input class="field__input" id="service" name="service" type="text" list="service-options" autocomplete="off" placeholder="Ej.: Tatuajes">
+              <datalist id="service-options">
+                <option value="Tatuajes"></option>
+                <option value="Peluquería"></option>
+                <option value="Barbería"></option>
+                <option value="Manicure y pedicure"></option>
+                <option value="Pestañas y cejas"></option>
+                <option value="Estética facial"></option>
+                <option value="Masajes"></option>
+                <option value="Odontología"></option>
+                <option value="Fotografía"></option>
+              </datalist>
+              <p class="field__hint">Tus clientes lo ven en tu página de reservas. Elige uno de la lista o escribe el tuyo.</p>
+              <p class="field__error"></p>
+            </div>
+
             <div class="field" data-field="email">
               <label class="field__label" for="email">Correo</label>
               <input class="field__input" id="email" name="email" type="email" autocomplete="email">

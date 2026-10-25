@@ -71,6 +71,14 @@
             <button class="link" type="button" data-preset="3">3 meses</button>
             <button class="link" type="button" data-preset="6">6 meses</button>
           </div>
+
+          <div class="resched-months">
+            <h3 class="resched-months__title">Meses solo para reagendar</h3>
+            <p class="section__lead">Configura horario en meses que aún no abres al público. Solo los verán tus clientes que necesiten reagendar dentro de su plazo.</p>
+            <div class="chips" id="resched-picker"></div>
+          </div>
+
+          <div class="alert resched-notice" id="resched-notice" role="status" hidden></div>
         </section>
 
         <!-- 3. Horario base -->
@@ -94,7 +102,7 @@
           <p class="section__lead">Haz clic en un día para abrirlo, cerrarlo o cambiar su horario. También puedes copiar ese horario a todos los mismos días de la semana del mes.</p>
 
           <div class="chips" id="month-tabs" role="group" aria-label="Mes que estás editando"></div>
-          <p class="alert" id="calendar-empty" hidden>No tienes ningún mes abierto. Actívalo en el paso 2.</p>
+                    <p class="alert" id="calendar-empty" hidden>No tienes ningún mes abierto ni configurado para reagendar. Actívalo en el paso 2.</p>
 
           <div id="calendar-wrap">
             <ul class="dcal__legend">
@@ -119,7 +127,7 @@
       <!-- Vista previa -->
       <aside class="card avail-preview" aria-labelledby="preview-title">
         <h2 class="preview__title" id="preview-title">Así va quedando tu agenda</h2>
-        <p class="preview__lead">Los días en amarillo son los que tus clientes pueden reservar.</p>
+                <p class="preview__lead">Los días en amarillo son los que tus clientes pueden reservar. En los meses solo para reagendar, únicamente los ven quienes reagendan.</p>
 
         <div class="mini__head">
           <button class="btn btn--sm" type="button" id="mini-prev" aria-label="Mes anterior">‹</button>

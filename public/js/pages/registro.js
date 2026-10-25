@@ -44,6 +44,9 @@ function validate() {
   const slug = slugify(values.slug.value);
 
   if (values.businessName.value.trim().length < 2) errors.businessName = 'Escribe el nombre de tu negocio.';
+    const service = values.service.value.trim();
+  if (service.length < 3) errors.service = 'Escribe tu rubro, por ejemplo "Tatuajes" o "Peluquería".';
+  else if (service.length > 40) errors.service = 'Usa un nombre más corto (máximo 40 caracteres).';
   if (!isEmail(values.email.value)) errors.email = 'Escribe un correo válido.';
 
   if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
@@ -75,6 +78,7 @@ form.addEventListener('submit', async (event) => {
   try {
     await auth.register({
       businessName: values.businessName.value.trim(),
+            service: values.service.value.trim(),
       email: values.email.value.trim(),
       password: values.password.value,
       slug: slugify(values.slug.value),

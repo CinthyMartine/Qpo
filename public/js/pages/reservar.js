@@ -1,7 +1,7 @@
 // Qupo · Página pública de reservas
 import { booking } from '../api.js';
 import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey, nowInChile } from '../calendar.js';
-import { formatMoney, normalizeWhatsapp, isEmail, renderSummary, policyLines, showApiError, setBusy } from '../ui.js';
+import { formatMoney, formatLead, normalizeWhatsapp, normalizeRut, formatRut, isEmail, renderSummary, policyLines, showApiError, setBusy } from '../ui.js';
 
 const MAX_MONTHS_AHEAD = 5;                 // el mes actual y los 5 siguientes
 const MAX_REFERENCE_BYTES = 5 * 1024 * 1024;
@@ -127,9 +127,52 @@ function changeMonth(step) {
   loadMonth();
 }
 
+/* ---------- Tiempo del bloqueo de la hora ---------- */
+const WARNING_SECONDS = 120; // en los últimos 2 minutos el aviso se pone rojo
+let holdTimer = null;
+let holdExpired = false;
+
+function stopHoldTimer() {
+  clearInterval(holdTimer);
+  holdTimer = null;
+}
+
+function expireHold() {
+  stopHoldTimer();
+  holdExpired = true;
+  $('hold-timer').hidden = true;
+  showStep('step-expired');
+  $('expired-close').focus();
+}
+
+// Se calcula desde expiresAt (lo envía la API), no contando segundos,
+// así sigue siendo exacto aunque la pestaña quede en segundo plano
+function updateHoldTimer() {
+  const left = Math.max(0, Math.round((new Date(selected.expiresAt) - Date.now()) / 1000));
+  const timer = $('hold-timer');
+  timer.textContent = `Tu hora está reservada por ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} min`;
+  timer.classList.toggle('hold-timer--low', left <= WARNING_SECONDS);
+
+  if (left > 0) return;
+  // Si justo se está pagando, se espera la respuesta de la API
+  if ($('pay-button').disabled) {
+    stopHoldTimer();
+    return;
+  }
+  expireHold();
+}
+
+function startHoldTimer() {
+  stopHoldTimer();
+  holdExpired = false;
+  $('hold-timer').hidden = false;
+  updateHoldTimer();
+  holdTimer = setInterval(updateHoldTimer, 1000);
+}
+
 /* ---------- Ventana de reserva ---------- */
 function showStep(id) {
-  ['step-details', 'step-payment', 'step-done'].forEach((step) => {
+    ['step-details', 'step-payment', 'step-done', 'step-expired'].forEach((step) => {
     $(step).hidden = step !== id;
   });
 }
@@ -141,22 +184,28 @@ function whenText() {
 function openModal() {
   document.querySelectorAll('[data-when]').forEach((node) => { node.textContent = whenText(); });
   detailsForm.reset();
+  $('rut-field').hidden = false;
+  $('no-rut-hint').hidden = true;
   showErrors({});
   bookingError.hidden = true;
   showStep('step-details');
+  startHoldTimer();
   modal.hidden = false;
   document.body.classList.add('is-locked');
   $('fullName').focus();
 }
 
 function closeModal() {
-  const wasBooked = !$('step-done').hidden;
+  // Si se reservó o se acabó el tiempo, el mes cambió: se vuelve a pedir
+  const mustRefresh = !$('step-done').hidden || holdExpired;
+  stopHoldTimer();
+  $('hold-timer').hidden = true;
   modal.hidden = true;
   document.body.classList.remove('is-locked');
   selected = null;
   customer = null;
-  // Si se reservó, la hora ya está ocupada: se vuelve a pedir el mes
-  loadMonth({ force: wasBooked });
+  holdExpired = false;
+  loadMonth({ force: mustRefresh });
   $('calendar-title').focus();
 }
 
@@ -165,16 +214,22 @@ function validateDetails() {
   const form = detailsForm.elements;
   const errors = {};
   const whatsapp = normalizeWhatsapp(form.whatsapp.value);
+  const noRut = form.noRut.checked;
+  const rut = noRut ? null : normalizeRut(form.rut.value);
   const reference = form.reference.files[0];
 
   if (form.fullName.value.trim().length < 3) errors.fullName = 'Escribe tu nombre y apellido.';
+  if (!noRut) {
+    if (form.rut.value.trim() === '') errors.rut = 'Escribe tu RUT, o marca "No tengo RUT chileno".';
+    else if (!rut) errors.rut = 'Revisa tu RUT: el dígito verificador no coincide.';
+  }
   if (!whatsapp) errors.whatsapp = 'Escribe un número válido, por ejemplo +56 9 1234 5678.';
   if (!isEmail(form.email.value)) errors.email = 'Escribe un correo válido.';
   if (form.detail.value.trim().length < 10) errors.detail = 'Cuéntanos un poco más sobre lo que quieres.';
   if (reference && !reference.type.startsWith('image/')) errors.reference = 'El archivo debe ser una imagen.';
   else if (reference && reference.size > MAX_REFERENCE_BYTES) errors.reference = 'La imagen pesa más de 5 MB.';
 
-  return { errors, whatsapp };
+  return { errors, whatsapp, rut, noRut };
 }
 
 function showErrors(errors) {
@@ -188,7 +243,7 @@ function showErrors(errors) {
 
 detailsForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  const { errors, whatsapp } = validateDetails();
+  const { errors, whatsapp, rut, noRut } = validateDetails();
   showErrors(errors);
   if (Object.keys(errors).length > 0) {
     detailsForm.querySelector('.field--error .field__input').focus();
@@ -199,6 +254,8 @@ detailsForm.addEventListener('submit', (event) => {
   const reference = detailsForm.elements.reference.files[0];
   customer = {
     fullName: data.get('fullName').trim(),
+    rut,
+    noRut,
     whatsapp,
     email: data.get('email').trim(),
     instagram: data.get('instagram').trim(),
@@ -236,6 +293,8 @@ paymentForm.addEventListener('submit', async (event) => {
   const body = new FormData();
   body.append('holdId', selected.holdId);
   body.append('fullName', customer.fullName);
+  if (customer.rut) body.append('rut', customer.rut);
+  else body.append('noRut', 'true');
   body.append('whatsapp', customer.whatsapp);
   body.append('email', customer.email);
   body.append('instagram', customer.instagram);
@@ -255,10 +314,13 @@ paymentForm.addEventListener('submit', async (event) => {
       window.location.href = paymentUrl;
       return;
     }
+    stopHoldTimer();
+    $('hold-timer').hidden = true;
     renderDone();
     showStep('step-done');
-  } catch (error) {
-    showApiError(null, error, bookingError);
+    } catch (error) {
+    if (error.code === 'HOLD_EXPIRED') expireHold();
+    else showApiError(null, error, bookingError);
   } finally {
     setBusy(payButton, false);
   }
@@ -266,12 +328,27 @@ paymentForm.addEventListener('submit', async (event) => {
 
 $('back-button').addEventListener('click', () => showStep('step-details'));
 
+// "No tengo RUT chileno": se oculta el campo y se identifica por WhatsApp
+detailsForm.elements.noRut.addEventListener('change', () => {
+  const noRut = detailsForm.elements.noRut.checked;
+  $('rut-field').hidden = noRut;
+  $('no-rut-hint').hidden = !noRut;
+  if (noRut) showErrors({});
+});
+
+// Al salir del campo, el RUT se muestra con puntos y guion
+detailsForm.elements.rut.addEventListener('blur', () => {
+  const rut = normalizeRut(detailsForm.elements.rut.value);
+  if (rut) detailsForm.elements.rut.value = formatRut(rut);
+});
+
 /* ---------- Paso 3: confirmación ---------- */
 function renderDone() {
   const { requiresDeposit, deposit, confirmHours } = professional.policy;
   renderSummary($('done-summary'), [
     ['Fecha y hora', whenText()],
     ['A nombre de', customer.fullName],
+    ...(customer.rut ? [['RUT', formatRut(customer.rut)]] : []),
     ['Avisos por', customer.channel === 'whatsapp' ? `WhatsApp (${customer.whatsapp})` : `Correo (${customer.email})`],
     ...(requiresDeposit ? [['Abono pagado', formatMoney(deposit)]] : []),
   ]);
@@ -340,9 +417,12 @@ async function init() {
 
   document.title = `Reserva con ${professional.businessName} · Qupo`;
   renderProfessional();
-  $('intro-text').textContent = professional.policy.requiresDeposit
+    const leadText = professional.minLeadHours
+    ? ` Se muestran las horas que empiezan al menos ${formatLead(professional.minLeadHours)} después de ahora, para que el profesional alcance a confirmar tu reserva.`
+    : '';
+  $('intro-text').textContent = (professional.policy.requiresDeposit
     ? 'Elige un día y una hora disponibles. Para asegurar tu hora pagas un abono, que define el profesional.'
-    : 'Elige un día y una hora disponibles. Esta reserva no requiere abono.';
+    : 'Elige un día y una hora disponibles. Esta reserva no requiere abono.') + leadText;
   if (professional.policy.formGuide) $('detail').placeholder = professional.policy.formGuide;
 
   loadMonth();

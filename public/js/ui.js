@@ -88,12 +88,15 @@ export function describeReminders(reminders = []) {
 
 // Texto de la política que acepta el client antes de pagar.
 // Acepta valores incompletos para poder mostrar una vista previa mientras se escribe.
-export function policyLines({ requiresDeposit, reschedules, rescheduleDays, confirmHours, reminders = [] }) {
-  const lines = [
-    requiresDeposit
-      ? 'Si no avisas, cancelas definitivamente o dejas vencer el plazo, pierdes el abono.'
-      : 'Si no puedes asistir, avísale al profesional con anticipación.',
-  ];
+export function policyLines({ requiresDeposit, reschedules, rescheduleDays, confirmHours, cancelLimitHours, reminders = [] }) {
+  const lines = [];
+
+  if (requiresDeposit) {
+    lines.push('El abono se descuenta del precio total que acordaste con el profesional.');
+    lines.push('Si no asistes, cancelas o dejas vencer el plazo para reagendar, pierdes el abono.');
+  } else {
+    lines.push('Si no puedes asistir, avísale al profesional con anticipación.');
+  }
 
   if (Number.isInteger(reschedules)) {
     lines.push(
@@ -102,6 +105,15 @@ export function policyLines({ requiresDeposit, reschedules, rescheduleDays, conf
         : `Puedes reagendar ${reschedules} ${reschedules === 1 ? 'vez' : 'veces'}` +
           (requiresDeposit ? ' sin pagar de nuevo' : '') +
           (rescheduleDays ? `, dentro de ${rescheduleDays} días desde la fecha de tu cita.` : '.')
+    );
+  }
+
+  if (Number.isInteger(cancelLimitHours)) {
+    const limit = formatLead(cancelLimitHours);
+    lines.push(
+      reschedules > 0
+        ? `Puedes reagendar o cancelar hasta ${limit} antes de tu cita. Después ya no puedes reagendar, y si cancelas queda registrado como cancelación tardía.`
+        : `Si cancelas con menos de ${limit} de anticipación, queda registrado como cancelación tardía.`
     );
   }
 
@@ -118,6 +130,7 @@ export function policyLines({ requiresDeposit, reschedules, rescheduleDays, conf
   }
 
   lines.push('Registramos si asistes a tus citas. Solo el profesional puede ver ese historial.');
+  lines.push('Puedes pedirle al profesional ver o eliminar tus datos personales.');
   return lines;
 }
 
@@ -154,4 +167,39 @@ export function setBusy(button, busy, busyText = 'Guardando…') {
     button.textContent = button.dataset.idleText;
   }
   button.disabled = busy;
+}
+
+// Anticipación mínima de reserva: el plazo de confirmación más este margen,
+// para que el profesional siempre alcance a confirmar antes de la cita.
+export const LEAD_MARGIN_HOURS = 2;
+
+export function minLeadHours(confirmHours) {
+  return confirmHours + LEAD_MARGIN_HOURS;
+}
+
+// Valida un RUT chileno con su dígito verificador (módulo 11).
+// Acepta "12.345.678-5", "12345678-5" o "123456785" y devuelve "12345678-5".
+// Si no es válido, devuelve null.
+export function normalizeRut(value) {
+  const clean = String(value).replace(/[^0-9kK]/g, '').toUpperCase();
+  const body = clean.slice(0, -1);
+  const digit = clean.slice(-1);
+  if (!/^\d{7,8}$/.test(body)) return null;
+
+  let sum = 0;
+  let factor = 2;
+  for (let i = body.length - 1; i >= 0; i -= 1) {
+    sum += Number(body[i]) * factor;
+    factor = factor === 7 ? 2 : factor + 1;
+  }
+  const rest = 11 - (sum % 11);
+  const expected = rest === 11 ? '0' : rest === 10 ? 'K' : String(rest);
+
+  return digit === expected ? `${body}-${digit}` : null;
+}
+
+// "12345678-5" -> "12.345.678-5"
+export function formatRut(rut) {
+  const [body, digit] = rut.split('-');
+  return `${Number(body).toLocaleString('es-CL')}-${digit}`;
 }

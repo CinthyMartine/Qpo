@@ -1,7 +1,7 @@
 // Qupo · Panel del profesional
 import { appointments as appointmentsApi, policy as policyApi } from '../api.js';
 import { WEEKDAYS, buildMonth, monthName, formatLong, toKey, fromKey, toChileDate, nowInChile } from '../calendar.js';
-import { formatMoney, showFieldErrors, showApiError, setBusy } from '../ui.js';
+import { formatMoney, formatRut, showFieldErrors, showApiError, setBusy } from '../ui.js';
 import { setupProfessionalPage } from '../session.js';
 /* ---------- Textos y estilos de cada estado ---------- */
 const STATUS = {
@@ -139,18 +139,19 @@ function visibleAppointments() {
 }
 
 /* ---------- Historial del cliente (lo calcula la API) ---------- */
+// Solo se destacan inasistencias y cancelaciones tardías: cancelar a tiempo no es una falta
 function historyBadge(a) {
-  const { total = 1, noShows = 0, cancellations = 0 } = a.history || {};
+  const { total = 1, noShows = 0, lateCancellations = 0 } = a.history || {};
 
-  if (total <= 1 && noShows === 0 && cancellations === 0) {
+  if (total <= 1 && noShows === 0 && lateCancellations === 0) {
     return el('span', 'badge badge--info', 'Cliente nuevo');
   }
 
   const parts = [plural(total, 'cita', 'citas')];
   if (noShows) parts.push(plural(noShows, 'inasistencia', 'inasistencias'));
-  if (cancellations) parts.push(plural(cancellations, 'cancelación', 'cancelaciones'));
+  if (lateCancellations) parts.push(plural(lateCancellations, 'cancelación tardía', 'cancelaciones tardías'));
 
-  const badge = el('span', noShows || cancellations ? 'badge badge--warn' : 'badge', parts.join(' · '));
+  const badge = el('span', noShows || lateCancellations ? 'badge badge--warn' : 'badge', parts.join(' · '));
   badge.title = 'Historial de este cliente contigo. Es solo informativo.';
   return badge;
 }
@@ -286,7 +287,7 @@ function renderItem(a) {
   if (a.deposit) head.append(el('span', ...DEPOSIT_STATUS[a.deposit.status]));
   head.append(historyBadge(a));
 
-  const contact = [a.customer.whatsapp, a.customer.email];
+    const contact = [a.customer.rut ? `RUT ${formatRut(a.customer.rut)}` : 'Sin RUT', a.customer.whatsapp, a.customer.email];
   if (a.customer.instagram) contact.push(a.customer.instagram);
   contact.push(`Avisos por ${a.customer.channel === 'whatsapp' ? 'WhatsApp' : 'correo'}`);
 
@@ -310,6 +311,11 @@ function renderItem(a) {
   }
   if (needsClosing(a)) {
     body.append(el('p', 'appt-item__note', 'Esta cita ya pasó: márcala como realizada o como no asistió.'));
+  }
+  if (a.status === 'cancelled_client') {
+    body.append(el('p', 'appt-item__note', a.lateCancellation
+      ? 'Canceló después de tu límite: cuenta como cancelación tardía.'
+      : 'Canceló dentro del plazo.'));
   }
   if (a.deposit?.refundedAt) {
     body.append(el('p', 'appt-item__note', `Abono devuelto el ${formatLong(a.deposit.refundedAt)}. Motivo: ${a.deposit.refundReason}`));

@@ -3,6 +3,7 @@ import { availability as availabilityApi } from '../api.js';
 import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey, buildSlots, timeToMinutes } from '../calendar.js';
 import { formatDuration, setBusy } from '../ui.js';
 import { setupProfessionalPage } from '../session.js';
+
 const $ = (id) => document.getElementById(id);
 
 // Crea un elemento. El texto siempre va como textContent (nunca como HTML).
@@ -37,10 +38,12 @@ today.setHours(0, 0, 0, 0);
 /* ---------- Estado ---------- */
 const state = {
   duration: 60,
-  months: new Set(),   // meses abiertos: "2026-11"
-  days: new Map(),     // días abiertos: "2026-11-05" -> { start, end }
-  view: null,          // mes que se está editando
-  previewDay: null,    // día elegido en el calendario pequeño
+  months: new Set(),            // meses abiertos al público: "2026-11"
+  rescheduleMonths: new Set(),  // meses solo para reagendamiento (el público no los ve)
+  days: new Map(),              // días con horario: "2026-11-05" -> { start, end }
+  view: null,                   // mes que se está editando
+  previewDay: null,             // día elegido en el calendario pequeño
+  rescheduleUntil: null,        // "2026-12-14": hasta dónde pueden reagendar las citas vigentes (lo calcula la API)
 };
 
 /* ---------- Utilidades de fechas ---------- */
@@ -70,8 +73,26 @@ function datesOf(key) {
   return buildMonth(year, month).filter(Boolean);
 }
 
+/* ---------- Meses ---------- */
+// Abiertos: el público reserva en ellos (y también sirven para reagendar)
 function openMonths() {
   return MONTH_OPTIONS.filter((key) => state.months.has(key));
+}
+
+// Solo para reagendar: el público no los ve
+function rescheduleOnlyMonths() {
+  return MONTH_OPTIONS.filter((key) => state.rescheduleMonths.has(key));
+}
+
+// Todos los meses con horario (abiertos o solo para reagendar)
+function configuredMonths() {
+  return MONTH_OPTIONS.filter((key) => state.months.has(key) || state.rescheduleMonths.has(key));
+}
+
+const isRescheduleOnly = (key) => state.rescheduleMonths.has(key);
+
+function viewLabel(key) {
+  return isRescheduleOnly(key) ? `${monthLabel(key)} · solo reagendar` : monthLabel(key);
 }
 
 /* ---------- Turnos de un día ---------- */
@@ -103,7 +124,8 @@ function monthStats(key) {
 
 function statsText(key) {
   const { days, slots } = monthStats(key);
-  return `${plural(days, 'día abierto', 'días abiertos')} · ${plural(slots, 'turno', 'turnos')}`;
+  const text = `${plural(days, 'día abierto', 'días abiertos')} · ${plural(slots, 'turno', 'turnos')}`;
+  return isRescheduleOnly(key) ? `${text} · solo para reagendar` : text;
 }
 
 /* =========================================================
@@ -208,26 +230,42 @@ function applyTemplateTo(keys) {
 }
 
 /* =========================================================
-   Meses abiertos
+   Meses abiertos y meses solo para reagendar
    ========================================================= */
 function hasConfiguredDays(key) {
   return datesOf(key).some((date) => state.days.has(toKey(date)));
 }
 
+// Un mes que se configura por primera vez parte con el horario base
+function prepareMonth(key) {
+  if (!hasConfiguredDays(key) && !templateProblem()) applyTemplate(key);
+}
+
 function setMonthOpen(key, open) {
   if (open) {
+    state.rescheduleMonths.delete(key); // abierto ya sirve para reagendar
     state.months.add(key);
-    // Un mes que se abre por primera vez parte con el horario base
-    if (!hasConfiguredDays(key) && !templateProblem()) applyTemplate(key);
+    prepareMonth(key);
   } else {
     state.months.delete(key);
   }
   fixView();
 }
 
+function setMonthReschedule(key, on) {
+  if (on) {
+    state.months.delete(key);
+    state.rescheduleMonths.add(key);
+    prepareMonth(key);
+  } else {
+    state.rescheduleMonths.delete(key);
+  }
+  fixView();
+}
+
 function fixView() {
-  const open = openMonths();
-  if (!open.includes(state.view)) state.view = open[0] ?? null;
+  const configured = configuredMonths();
+  if (!configured.includes(state.view)) state.view = configured[0] ?? null;
   ensurePreviewDay();
 }
 
@@ -253,16 +291,66 @@ function renderMonthPicker() {
   }));
 }
 
+function renderReschedulePicker() {
+  $('resched-picker').replaceChildren(...MONTH_OPTIONS.map((key) => {
+    const isOpen = state.months.has(key);
+    const chip = el('button', 'chip chip--resched', monthLabel(key));
+    chip.type = 'button';
+    chip.dataset.reschedMonth = key;
+    chip.disabled = isOpen;
+    chip.title = isOpen ? 'Este mes ya está abierto: también sirve para reagendar.' : '';
+    chip.setAttribute('aria-pressed', String(state.rescheduleMonths.has(key)));
+    return chip;
+  }));
+}
+
+// Meses dentro del plazo de reagendamiento que no tienen horario
+function rescheduleGaps() {
+  if (!state.rescheduleUntil) return [];
+  const lastMonth = state.rescheduleUntil.slice(0, 7);
+  return MONTH_OPTIONS.filter((key) => key <= lastMonth && !state.months.has(key) && !state.rescheduleMonths.has(key));
+}
+
+function renderRescheduleNotice() {
+  const box = $('resched-notice');
+  box.replaceChildren();
+  if (!state.rescheduleUntil) {
+    box.hidden = true;
+    return;
+  }
+
+  const gaps = rescheduleGaps();
+  box.className = gaps.length > 0 ? 'alert alert--warn resched-notice' : 'alert resched-notice';
+  box.append(el('p', '', `Tienes citas que pueden reagendarse hasta el ${formatLong(fromKey(state.rescheduleUntil))}.`));
+
+  if (gaps.length > 0) {
+    const names = gaps.map(monthLabel).join(', ');
+    box.append(el('p', '', gaps.length === 1
+      ? `${names} no tiene horario: si un cliente quiere reagendar para esas fechas, no verá horas.`
+      : `${names} no tienen horario: si un cliente quiere reagendar para esas fechas, no verá horas.`));
+
+    const button = el('button', 'btn btn--sm', gaps.length === 1
+      ? `Configurar ${monthLabel(gaps[0]).toLowerCase()} solo para reagendar`
+      : 'Configurar esos meses solo para reagendar');
+    button.type = 'button';
+    button.id = 'resched-fix';
+    box.append(button);
+  } else {
+    box.append(el('p', '', 'Todas esas fechas tienen horario configurado.'));
+  }
+  box.hidden = false;
+}
+
 /* =========================================================
    Calendario para editar día por día
    ========================================================= */
 function renderTabs() {
-  const open = openMonths();
-  $('calendar-empty').hidden = open.length > 0;
-  $('calendar-wrap').hidden = open.length === 0;
+  const configured = configuredMonths();
+  $('calendar-empty').hidden = configured.length > 0;
+  $('calendar-wrap').hidden = configured.length === 0;
 
-  $('month-tabs').replaceChildren(...open.map((key) => {
-    const chip = el('button', 'chip', monthLabel(key));
+  $('month-tabs').replaceChildren(...configured.map((key) => {
+    const chip = el('button', 'chip', viewLabel(key));
     chip.type = 'button';
     chip.dataset.view = key;
     chip.setAttribute('aria-pressed', String(key === state.view));
@@ -316,20 +404,20 @@ function renderEditor() {
    Calendario pequeño y horas del día (lo que ve el cliente)
    ========================================================= */
 function renderMini() {
-  const open = openMonths();
-  const index = open.indexOf(state.view);
+  const configured = configuredMonths();
+  const index = configured.indexOf(state.view);
 
   $('mini-prev').disabled = index <= 0;
-  $('mini-next').disabled = index === -1 || index >= open.length - 1;
+  $('mini-next').disabled = index === -1 || index >= configured.length - 1;
 
   if (!state.view) {
-    $('mini-title').textContent = 'Sin meses abiertos';
+    $('mini-title').textContent = 'Sin meses configurados';
     $('mini-grid').replaceChildren();
     $('mini-stats').textContent = 'Abre al menos un mes para ver tu agenda.';
     return;
   }
 
-  $('mini-title').textContent = monthLabel(state.view);
+  $('mini-title').textContent = viewLabel(state.view);
   $('mini-stats').textContent = statsText(state.view);
 
   const { year, month } = monthParts(state.view);
@@ -382,6 +470,8 @@ function refresh() {
   $('saved').hidden = true;
   updateTemplateRows();
   renderMonthPicker();
+  renderReschedulePicker();
+  renderRescheduleNotice();
   renderTabs();
   renderEditor();
   renderMini();
@@ -394,7 +484,7 @@ function refresh() {
   }
   $('apply-month').textContent = applyLabel;
   $('apply-month').disabled = !state.view;
-  $('apply-all').disabled = openMonths().length === 0;
+  $('apply-all').disabled = configuredMonths().length === 0;
   $('clear-month').disabled = !state.view;
 }
 
@@ -526,6 +616,23 @@ $('month-picker').addEventListener('click', (event) => {
   refresh();
 });
 
+$('resched-picker').addEventListener('click', (event) => {
+  const chip = event.target.closest('[data-resched-month]');
+  if (!chip || chip.disabled) return;
+  const key = chip.dataset.reschedMonth;
+  setMonthReschedule(key, !state.rescheduleMonths.has(key));
+  refresh();
+});
+
+$('resched-notice').addEventListener('click', (event) => {
+  if (!event.target.closest('#resched-fix')) return;
+  const gaps = rescheduleGaps();
+  gaps.forEach((key) => setMonthReschedule(key, true));
+  if (gaps.length > 0) state.view = gaps[0];
+  ensurePreviewDay();
+  refresh();
+});
+
 form.querySelectorAll('[data-preset]').forEach((button) => {
   button.addEventListener('click', () => {
     const count = Number(button.dataset.preset);
@@ -543,8 +650,8 @@ $('month-tabs').addEventListener('click', (event) => {
 });
 
 function moveMonth(step) {
-  const open = openMonths();
-  const next = open[open.indexOf(state.view) + step];
+  const configured = configuredMonths();
+  const next = configured[configured.indexOf(state.view) + step];
   if (!next) return;
   state.view = next;
   ensurePreviewDay();
@@ -568,7 +675,7 @@ $('editor-grid').addEventListener('click', (event) => {
 });
 
 $('apply-month').addEventListener('click', () => applyTemplateTo([state.view]));
-$('apply-all').addEventListener('click', () => applyTemplateTo(openMonths()));
+$('apply-all').addEventListener('click', () => applyTemplateTo(configuredMonths()));
 
 $('clear-month').addEventListener('click', () => {
   datesOf(state.view).filter(isEditable).forEach((date) => state.days.delete(toKey(date)));
@@ -597,7 +704,7 @@ function findProblems() {
   if (open.length === 0) return { lines: ['Abre al menos un mes para recibir reservas.'], month: null };
 
   const bad = [];
-  open.forEach((key) => {
+  configuredMonths().forEach((key) => {
     datesOf(key).forEach((date) => {
       const entry = state.days.get(toKey(date));
       if (entry && isEditable(date) && slotsOf(entry).length === 0) bad.push(date);
@@ -625,7 +732,7 @@ function findProblems() {
 
 // Esta es la forma de la disponibilidad que se envía a la API
 function buildPayload() {
-  const open = openMonths();
+  const configured = configuredMonths();
   return {
     slotMinutes: state.duration,
     weeklyTemplate: readTemplate().map(({ id, open: isOpen, start, end }) => ({
@@ -634,9 +741,10 @@ function buildPayload() {
       startTime: start,
       endTime: end,
     })),
-    months: open,
+    months: openMonths(),
+    rescheduleOnlyMonths: rescheduleOnlyMonths(),
     days: [...state.days.entries()]
-      .filter(([key]) => open.includes(key.slice(0, 7)) && isEditable(fromKey(key)))
+      .filter(([key]) => configured.includes(key.slice(0, 7)) && isEditable(fromKey(key)))
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, entry]) => ({ date, startTime: entry.start, endTime: entry.end })),
   };
@@ -650,6 +758,7 @@ function applySaved(saved) {
 
   // Los meses que ya pasaron no se muestran
   state.months = new Set(saved.months.filter((key) => MONTH_OPTIONS.includes(key)));
+  state.rescheduleMonths = new Set((saved.rescheduleOnlyMonths || []).filter((key) => MONTH_OPTIONS.includes(key)));
   state.days = new Map(saved.days.map(({ date, startTime, endTime }) => [date, { start: startTime, end: endTime }]));
   fixView();
 }
@@ -682,9 +791,11 @@ form.addEventListener('submit', async (event) => {
     setBusy(button, false);
   }
 
+  const resched = payload.rescheduleOnlyMonths.length;
   const saved = $('saved');
-  saved.textContent = `Agenda guardada: ${plural(payload.months.length, 'mes abierto', 'meses abiertos')}, ` +
-    `${plural(payload.days.length, 'día', 'días')} con horario. Las citas que ya tienes no se modifican.`;
+  saved.textContent = `Agenda guardada: ${plural(payload.months.length, 'mes abierto', 'meses abiertos')}` +
+    (resched > 0 ? `, ${plural(resched, 'mes solo para reagendar', 'meses solo para reagendar')}` : '') +
+    `, ${plural(payload.days.length, 'día', 'días')} con horario. Las citas que ya tienes no se modifican.`;
   saved.hidden = false;
   saved.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
@@ -710,6 +821,7 @@ async function init() {
     const saved = await loadAvailability();
     if (saved) {
       applySaved(saved);
+      state.rescheduleUntil = saved.rescheduleUntil || null;
     } else {
       // Primera vez: se abren los primeros meses con el horario base
       MONTH_OPTIONS.slice(0, DEFAULT_OPEN_MONTHS).forEach((key) => setMonthOpen(key, true));

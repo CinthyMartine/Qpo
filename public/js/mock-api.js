@@ -6,6 +6,7 @@
 // Para borrar los datos de prueba, escribe en la consola del navegador:
 //   localStorage.removeItem('qupo-mock')
 import { toKey, toChileDate, buildSlots } from './calendar.js';
+import { minLeadHours, normalizeRut } from './ui.js';
 const STORAGE_KEY = 'qupo-mock';
 const DELAY_MS = 600; // espera simulada de cada respuesta
 
@@ -81,11 +82,16 @@ export function currentProfessional() {
 /* =========================================================
    Autenticación (docs/api.md, sección 3)
    ========================================================= */
-export async function register({ businessName, email, password, slug }) {
+export async function register({ businessName, service, email, password, slug }) {
   await wait();
   const data = load();
   const cleanEmail = String(email).trim().toLowerCase();
-
+  const cleanService = String(service || '').trim();
+  if (cleanService.length < 3 || cleanService.length > 40) {
+    fail(400, 'VALIDATION', 'Revisa los datos ingresados.', {
+      service: 'Escribe tu rubro, por ejemplo "Tatuajes" o "Peluquería".',
+    });
+  }
   if (data.professionals.some((item) => item.email === cleanEmail)) {
     fail(409, 'EMAIL_TAKEN', 'Ese correo ya tiene una cuenta.', {
       email: 'Ese correo ya tiene una cuenta. Inicia sesión o usa otro.',
@@ -100,7 +106,7 @@ export async function register({ businessName, email, password, slug }) {
   const professional = {
     id: data.nextId++,
     businessName: String(businessName).trim(),
-    service: '',
+        service: cleanService,
     email: cleanEmail,
     password,
     slug,
@@ -145,16 +151,47 @@ export async function me() {
   };
 }
 
-// Siempre responde lo mismo, exista o no el correo
-export async function forgotPassword() {
+// Siempre responde lo mismo, exista o no el correo (no revela qué correos están registrados).
+// Simulación: como no hay correo, el enlace se muestra en la consola del navegador.
+const RESET_MINUTES = 60;
+
+export async function forgotPassword(email) {
   await wait();
+  const data = load();
+  const professional = data.professionals.find((item) => item.email === String(email).trim().toLowerCase());
+
+  if (professional) {
+    const token = `reset-${professional.id}-${Date.now()}`;
+    data.resetTokens = data.resetTokens || {};
+    data.resetTokens[token] = {
+      professionalId: professional.id,
+      expiresAt: new Date(Date.now() + RESET_MINUTES * 60000).toISOString(),
+      used: false,
+    };
+    save();
+    console.info(`[Simulación] Enlace del correo: ${window.location.origin}/profesional/restablecer.html?token=${token}`);
+  }
   return { ok: true };
 }
 
 export async function resetPassword({ token, password }) {
   await wait();
-  if (!token) fail(410, 'LINK_EXPIRED', 'Este enlace ya no es válido. Pide uno nuevo.');
-  if (!password) fail(400, 'VALIDATION', 'Revisa los datos ingresados.', { password: 'Escribe tu nueva contraseña.' });
+  const data = load();
+  const entry = data.resetTokens?.[token];
+
+  if (!entry || entry.used || new Date(entry.expiresAt) < new Date()) {
+    fail(410, 'LINK_EXPIRED', 'Este enlace ya no es válido. Pide uno nuevo.');
+  }
+  if (!password || password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    fail(400, 'VALIDATION', 'Revisa los datos ingresados.', {
+      password: 'Usa al menos 8 caracteres, con letras y números.',
+    });
+  }
+
+  const professional = data.professionals.find((item) => item.id === entry.professionalId);
+  professional.password = password; // el servidor real la guardará con bcrypt
+  entry.used = true;
+  save();
   return { ok: true };
 }
 
@@ -184,6 +221,9 @@ export async function savePolicy(policy) {
   }
   if (!policy.address || policy.address.length < 5) {
     fields.address = 'Escribe la dirección donde atiendes.';
+  }
+    if (![12, 24, 48, 72].includes(policy.cancelLimitHours)) {
+    fields.cancelLimitHours = 'Elige hasta cuándo pueden cancelar o reagendar.';
   }
   if (Object.keys(fields).length > 0) fail(400, 'VALIDATION', 'Revisa los datos ingresados.', fields);
 
@@ -243,16 +283,36 @@ export async function deleteFollowupImage() {
    ========================================================= */
 const SLOT_MINUTES = [30, 45, 60, 90, 120, 180, 240];
 
+// Último día hasta el que pueden reagendar las citas vigentes ("2026-12-09"), o null.
+// Sirve para avisar al profesional qué meses necesita configurar para reagendamientos.
+function rescheduleUntil(professional) {
+  const policy = professional.policy || {};
+  let last = null;
+
+  appointmentsOf(professional)
+    .filter((item) => OPEN_STATUSES.includes(item.status) && !isPastIso(item.start) && item.reschedulesLeft > 0)
+    .forEach((item) => {
+      const days = (item.policySnapshot || policy).rescheduleDays || 0;
+      const end = toChileDate(item.originalStart || item.start);
+      end.setDate(end.getDate() + days);
+      const key = toKey(end);
+      if (!last || key > last) last = key;
+    });
+
+  return last;
+}
+
 export async function getAvailability() {
   await wait();
   const professional = currentProfessional();
   if (!professional.availability) fail(404, 'NOT_FOUND', 'Aún no defines tu disponibilidad.');
-  return professional.availability;
+  return { ...professional.availability, rescheduleUntil: rescheduleUntil(professional) };
 }
 
 export async function saveAvailability(availability) {
   await wait();
   const professional = currentProfessional();
+  const rescheduleOnly = availability.rescheduleOnlyMonths || [];
 
   // El servidor real valida todo; aquí solo lo principal
   if (!SLOT_MINUTES.includes(availability.slotMinutes)) {
@@ -261,13 +321,16 @@ export async function saveAvailability(availability) {
   if (!availability.months || availability.months.length === 0) {
     fail(400, 'VALIDATION', 'Abre al menos un mes para recibir reservas.');
   }
+  if (rescheduleOnly.some((key) => availability.months.includes(key))) {
+    fail(400, 'VALIDATION', 'Un mes no puede estar abierto y solo para reagendar a la vez.');
+  }
   if (!availability.days || availability.days.length === 0) {
     fail(400, 'VALIDATION', 'Abre al menos un día con horario para que tus clientes puedan reservar.');
   }
 
-  professional.availability = availability;
+  professional.availability = { ...availability, rescheduleOnlyMonths: rescheduleOnly };
   save();
-  return availability;
+  return { ...professional.availability, rescheduleUntil: rescheduleUntil(professional) };
 }
 
 /* =========================================================
@@ -362,16 +425,23 @@ function appointmentsOf(professional) {
   return professional.appointments;
 }
 
-// Agrega el historial del cliente con este profesional (se cuenta por WhatsApp)
+// El cliente se identifica por su RUT; si no tiene, por su WhatsApp
+function clientKey(customer) {
+  return customer.rut ? `rut:${customer.rut}` : `whatsapp:${customer.whatsapp}`;
+}
+
+// Agrega el historial del cliente con este profesional
 function withHistory(list, appointment) {
-  const own = list.filter((item) =>
-    item.customer.whatsapp === appointment.customer.whatsapp && !HIDDEN_STATUSES.includes(item.status));
+  const key = clientKey(appointment.customer);
+  const own = list.filter((item) => clientKey(item.customer) === key && !HIDDEN_STATUSES.includes(item.status));
+  const cancelled = own.filter((item) => item.status === 'cancelled_client');
   return {
     ...appointment,
     history: {
       total: own.length,
       noShows: own.filter((item) => item.status === 'no_show').length,
-      cancellations: own.filter((item) => item.status === 'cancelled_client').length,
+      cancellations: cancelled.filter((item) => !item.lateCancellation).length,
+      lateCancellations: cancelled.filter((item) => item.lateCancellation).length,
     },
   };
 }
@@ -520,6 +590,7 @@ function findPublished(slug) {
 
 // Horas ocupadas: citas activas y bloqueos vigentes. Formato "2026-11-05 10:00"
 function busySlots(professional) {
+  expireUnpaid(professional);
   const data = load();
   data.holds = (data.holds || []).filter((hold) => new Date(hold.expiresAt) > new Date());
 
@@ -536,21 +607,32 @@ function busySlots(professional) {
   return busy;
 }
 
-// Turnos de un mes: solo días abiertos, desde mañana
+// Fecha y hora de un turno ("2026-11-05", "10:00").
+// Simulación: se interpreta en la zona del navegador (Chile).
+function slotDate(date, time) {
+  const [year, month, day] = date.split('-').map(Number);
+  const [hours, minutes] = time.split(':').map(Number);
+  return new Date(year, month - 1, day, hours, minutes);
+}
+
+// Turnos de un mes: solo días abiertos, y solo horas que respetan la anticipación mínima
 function slotsFor(professional, month) {
   const availability = professional.availability;
   if (!availability || !availability.months.includes(month)) return [];
 
+  const earliest = new Date(Date.now() + minLeadHours(professional.policy.confirmHours) * 3600000);
   const todayKey = toKey(toChileDate(new Date()));
   const busy = busySlots(professional);
 
   return availability.days
-    .filter((day) => day.date.startsWith(month) && day.date > todayKey)
+    .filter((day) => day.date.startsWith(month) && day.date >= todayKey)
     .map((day) => ({
       date: day.date,
       slots: buildSlots(day.startTime, day.endTime, availability.slotMinutes)
+        .filter((time) => slotDate(day.date, time) >= earliest)
         .map((time) => ({ time, available: !busy.has(`${day.date} ${time}`) })),
-    }));
+    }))
+    .filter((day) => day.slots.length > 0);
 }
 
 export async function getPublicProfessional(slug) {
@@ -563,12 +645,14 @@ export async function getPublicProfessional(slug) {
     businessName: professional.businessName,
     service: professional.service,
     slotMinutes: professional.availability?.slotMinutes ?? 60,
+    minLeadHours: minLeadHours(policy.confirmHours),
     policy: {
       requiresDeposit: policy.requiresDeposit,
       deposit: policy.deposit,
       reschedules: policy.reschedules,
       rescheduleDays: policy.rescheduleDays,
       confirmHours: policy.confirmHours,
+      cancelLimitHours: policy.cancelLimitHours ?? 24,
       reminders: policy.reminders,
       address: policy.address,
       formGuide: policy.formGuide,
@@ -618,6 +702,10 @@ export async function createAppointment(slug, formData) {
     fail(410, 'HOLD_EXPIRED', 'Se acabó el tiempo para reservar esta hora. Elige una hora de nuevo.');
   }
   if (text('acceptedPolicy') !== 'true') fail(400, 'VALIDATION', 'Debes aceptar la política para continuar.');
+    const rut = text('noRut') === 'true' ? null : normalizeRut(text('rut'));
+  if (text('noRut') !== 'true' && !rut) {
+    fail(400, 'VALIDATION', 'Revisa los datos ingresados.', { rut: 'Revisa tu RUT: el dígito verificador no coincide.' });
+  }
 
   const reference = formData.get('reference');
   let referenceUrl = null;
@@ -642,9 +730,10 @@ export async function createAppointment(slug, formData) {
   const appointment = {
     id: list.reduce((max, item) => Math.max(max, item.id), 0) + 1,
     start,
-    status: 'awaiting', // sin pasarela simulada: el pago se da por aprobado
+        status: policy.requiresDeposit ? 'pending_payment' : 'awaiting', // con abono, espera la pasarela
     customer: {
       fullName: text('fullName'),
+      rut,
       whatsapp: text('whatsapp'),
       email: text('email'),
       instagram: text('instagram'),
@@ -652,22 +741,31 @@ export async function createAppointment(slug, formData) {
     },
     detail: text('detail'),
     referenceUrl,
-    paidAt: now.toISOString(),
-    confirmDeadline: new Date(now.getTime() + policy.confirmHours * 3600000).toISOString(),
+    paidAt: policy.requiresDeposit ? null : now.toISOString(),
+    confirmDeadline: policy.requiresDeposit ? null : new Date(now.getTime() + policy.confirmHours * 3600000).toISOString(),
     reschedulesUsed: 0,
     reschedulesLeft: policy.reschedules,
     deposit: policy.requiresDeposit
       ? { amount: policy.deposit, status: 'active', refundedAt: null, refundReason: '' }
       : null,
     policySnapshot: clone(policy), // la política vigente al reservar
+    reference: newReference(),
+    createdAt: now.toISOString(),
+    paymentStatus: policy.requiresDeposit ? 'pending' : null,
   };
 
   list.push(appointment);
   data.holds = data.holds.filter((item) => item.id !== hold.id);
   save();
 
-  // El servidor real devolverá la dirección de la pasarela; aquí no hay pasarela
-  return { appointmentId: appointment.id, paymentUrl: null };
+    // Con abono: se va a la pasarela (aquí, la simulada). Sin abono: no hay pago.
+  return {
+    appointmentId: appointment.id,
+    reference: appointment.reference,
+    paymentUrl: policy.requiresDeposit
+      ? `/pasarela-simulada.html?r=${encodeURIComponent(appointment.reference)}`
+      : null,
+  };
 }
 
 /* =========================================================
@@ -688,6 +786,14 @@ function findByToken(token) {
   }
   return { professional, appointment };
 }
+// Hasta cuándo se puede reagendar o cancelar a tiempo: la hora de la cita menos el límite
+function changeDeadline(professional, appointment) {
+  const policy = appointment.policySnapshot || professional.policy || {};
+  const hours = policy.cancelLimitHours ?? 24;
+  return new Date(new Date(appointment.start).getTime() - hours * 3600000);
+}
+
+const limitPassed = (professional, appointment) => new Date() > changeDeadline(professional, appointment);
 
 // Lo que ve el cliente en cita.html
 function linkDetail(professional, appointment) {
@@ -699,6 +805,7 @@ function linkDetail(professional, appointment) {
       reschedulesLeft: appointment.reschedulesLeft,
       reschedulesUsed: appointment.reschedulesUsed || 0,
       durationMinutes: professional.availability?.slotMinutes ?? 60,
+      changeDeadline: changeDeadline(professional, appointment).toISOString(),
     },
     professional: {
       businessName: professional.businessName,
@@ -753,6 +860,7 @@ export async function cancelLink(token) {
   await wait();
   const { professional, appointment } = findByToken(token);
   appointment.status = 'cancelled_client';
+  appointment.lateCancellation = limitPassed(professional, appointment);
   if (appointment.deposit) appointment.deposit.status = 'lost';
   appointment.linkUsedAt = new Date().toISOString();
   save();
@@ -763,6 +871,7 @@ export async function getLinkSlots(token) {
   await wait();
   const { professional, appointment } = findByToken(token);
   if (appointment.reschedulesLeft <= 0) fail(409, 'INVALID_STATE', 'Ya usaste todos tus reagendamientos.');
+  if (limitPassed(professional, appointment)) fail(409, 'LIMIT_PASSED', 'Ya pasó el plazo para reagendar esta cita.');
   return { days: rescheduleSlots(professional, appointment) };
 }
 
@@ -770,6 +879,7 @@ export async function rescheduleLink(token, { date, time }) {
   await wait();
   const { professional, appointment } = findByToken(token);
   if (appointment.reschedulesLeft <= 0) fail(409, 'INVALID_STATE', 'Ya usaste todos tus reagendamientos.');
+  if (limitPassed(professional, appointment)) fail(409, 'LIMIT_PASSED', 'Ya pasó el plazo para reagendar esta cita.');
 
   const slot = rescheduleSlots(professional, appointment)
     .find((day) => day.date === date)?.slots
@@ -788,4 +898,84 @@ export async function rescheduleLink(token, { date, time }) {
   appointment.linkUsedAt = new Date().toISOString();
   save();
   return linkDetail(professional, appointment);
+}
+
+/* =========================================================
+   Pagos (docs/api.md, secciones 5 y 7)
+   ========================================================= */
+// Código de la reserva que ve el cliente, por ejemplo "QP-M2X9K-4F7A"
+function newReference() {
+  const time = Date.now().toString(36).toUpperCase();
+  const random = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `QP-${time}-${random}`;
+}
+
+function findByReference(reference) {
+  for (const professional of load().professionals) {
+    const appointment = appointmentsOf(professional).find((item) => item.reference === reference);
+    if (appointment) return { professional, appointment };
+  }
+  return fail(404, 'NOT_FOUND', 'No encontramos esta reserva.');
+}
+
+// Reservas que no se pagaron a tiempo: se liberan
+function expireUnpaid(professional) {
+  let changed = false;
+  appointmentsOf(professional).forEach((item) => {
+    if (item.status === 'pending_payment' && Date.now() - new Date(item.createdAt) > HOLD_MINUTES * 60000) {
+      item.status = 'expired';
+      changed = true;
+    }
+  });
+  if (changed) save();
+}
+
+// Estado del pago para pago.html (solo datos que el cliente ya conoce)
+export async function getBookingStatus(reference) {
+  await wait();
+  const { professional, appointment } = findByReference(reference);
+  expireUnpaid(professional);
+  const policy = appointment.policySnapshot || professional.policy || {};
+
+  let status = 'approved';
+  if (appointment.status === 'pending_payment') status = 'pending';
+  else if (appointment.paymentStatus === 'rejected') status = 'rejected';
+  else if (appointment.status === 'expired') status = 'expired';
+
+  return {
+    status,
+    reference,
+    start: appointment.start,
+    businessName: professional.businessName,
+    slug: professional.slug,
+    depositAmount: appointment.deposit ? appointment.deposit.amount : null,
+    confirmHours: policy.confirmHours,
+    channel: appointment.customer.channel,
+  };
+}
+
+// SOLO SIMULACIÓN: hace lo que haría el webhook de la pasarela (sección 7).
+// La usa pasarela-simulada.html; el servidor real no tendrá esta función.
+export async function simulatePayment(reference, result) {
+  await wait();
+  const { professional, appointment } = findByReference(reference);
+  expireUnpaid(professional);
+  if (appointment.status !== 'pending_payment') fail(409, 'INVALID_STATE', 'Esta reserva ya no espera un pago.');
+
+  const policy = appointment.policySnapshot || professional.policy;
+  const now = new Date();
+
+  if (result === 'approved') {
+    appointment.status = 'awaiting';
+    appointment.paymentStatus = 'approved';
+    appointment.paidAt = now.toISOString();
+    appointment.confirmDeadline = new Date(now.getTime() + policy.confirmHours * 3600000).toISOString();
+  } else if (result === 'rejected') {
+    appointment.status = 'expired'; // la hora se libera
+    appointment.paymentStatus = 'rejected';
+  } else {
+    appointment.paymentStatus = 'pending'; // sigue esperando
+  }
+  save();
+  return { ok: true };
 }
