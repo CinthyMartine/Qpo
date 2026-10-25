@@ -156,3 +156,83 @@ export async function resetPassword({ token, password }) {
   if (!password) fail(400, 'VALIDATION', 'Revisa los datos ingresados.', { password: 'Escribe tu nueva contraseña.' });
   return { ok: true };
 }
+
+/* =========================================================
+   Política (docs/api.md, secciones 4.1 y 4.3)
+   ========================================================= */
+const MAX_FOLLOWUP_IMAGE_BYTES = 2 * 1024 * 1024;
+
+export async function getPolicy() {
+  await wait();
+  const professional = currentProfessional();
+  if (!professional.policy) fail(404, 'NOT_FOUND', 'Aún no defines tu política.');
+  return { policy: professional.policy };
+}
+
+export async function savePolicy(policy) {
+  await wait();
+  const professional = currentProfessional();
+
+  // El servidor real valida todo; aquí solo lo principal
+  const fields = {};
+  if (policy.requiresDeposit && !(policy.deposit >= 1000 && policy.deposit <= 500000)) {
+    fields.deposit = 'El abono debe estar entre $1.000 y $500.000.';
+  }
+  if (![1, 2, 3, 6, 12, 24].includes(policy.confirmHours)) {
+    fields.confirmHours = 'Elige un plazo de hasta 24 horas.';
+  }
+  if (!policy.address || policy.address.length < 5) {
+    fields.address = 'Escribe la dirección donde atiendes.';
+  }
+  if (Object.keys(fields).length > 0) fail(400, 'VALIDATION', 'Revisa los datos ingresados.', fields);
+
+  // La imagen se gestiona con su propia ruta: se conserva la que ya había
+  const imageUrl = professional.policy?.followup?.imageUrl ?? null;
+  professional.policy = { ...policy, followup: { ...policy.followup, imageUrl } };
+  save();
+
+  return {
+    policy: professional.policy,
+    published: true,
+    publicUrl: `https://qupo.cl/${professional.slug}`,
+  };
+}
+
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadFollowupImage(file) {
+  await wait();
+  const professional = currentProfessional();
+
+  if (!file || !file.type.startsWith('image/')) {
+    fail(400, 'VALIDATION', 'El archivo debe ser una imagen.', { followupImage: 'El archivo debe ser una imagen.' });
+  }
+  if (file.size > MAX_FOLLOWUP_IMAGE_BYTES) {
+    fail(400, 'VALIDATION', 'La imagen pesa más de 2 MB.', { followupImage: 'La imagen pesa más de 2 MB.' });
+  }
+  if (!professional.policy) {
+    fail(404, 'NOT_FOUND', 'Guarda tu política antes de subir la imagen.');
+  }
+
+  // En la simulación la imagen se guarda como texto dentro del navegador.
+  // El servidor real la guardará como archivo y devolverá su dirección.
+  const url = await readAsDataUrl(file);
+  professional.policy.followup.imageUrl = url;
+  save();
+  return { followupImageUrl: url };
+}
+
+export async function deleteFollowupImage() {
+  await wait();
+  const professional = currentProfessional();
+  if (professional.policy) professional.policy.followup.imageUrl = null;
+  save();
+  return null;
+}
