@@ -156,3 +156,14 @@ export const links = {
   slots: (token) => call('getLinkSlots', [token], 'GET', `/links/${enc(token)}/slots`),
   reschedule: (token, data) => call('rescheduleLink', [token, data], 'POST', `/links/${enc(token)}/reschedule`, data),
 };
+
+
+// Sección 4.6: Mi cuenta
+export const account = {
+  get: () => call('getAccount', [], 'GET', '/account'),
+  update: (data) => call('updateAccount', [data], 'PATCH', '/account', data),
+  changeEmail: (data) => call('changeEmail', [data], 'PUT', '/account/email', data),
+  changePassword: (data) => call('changePassword', [data], 'PUT', '/account/password', data),
+  connectMercadoPago: () => call('connectMercadoPago', [], 'POST', '/account/mercadopago/connect'),
+  disconnectMercadoPago: () => call('disconnectMercadoPago', [], 'DELETE', '/account/mercadopago'),
+};

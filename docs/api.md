@@ -46,7 +46,7 @@ Toda respuesta de error usa esta forma:
 | 401 | Sin sesión o credenciales incorrectas | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` |
 | 403 | Intenta tocar algo que no es suyo | `FORBIDDEN` |
 | 404 | No existe | `NOT_FOUND` |
-| 409 | Conflicto | `EMAIL_TAKEN`, `SLUG_TAKEN`, `SLOT_TAKEN`, `INVALID_STATE`, `LIMIT_PASSED` |
+| 409 | Conflicto | `EMAIL_TAKEN`, `SLUG_TAKEN`, `SLOT_TAKEN`, `INVALID_STATE`, `LIMIT_PASSED`, `PAYMENTS_NOT_READY` |
 | 410 | Enlace o bloqueo usado o vencido | `LINK_USED`, `LINK_EXPIRED`, `HOLD_EXPIRED` |
 | 429 | Demasiados intentos | `RATE_LIMITED` |
 
@@ -324,6 +324,46 @@ Reglas del servidor:
 
 ---
 
+### 4.6 Mi cuenta
+
+| Método y ruta | Cuerpo | Respuesta |
+|---|---|---|
+| `GET /api/account` | — | `200` con la cuenta (abajo) |
+| `PATCH /api/account` | `businessName`, `service` | `200` con la cuenta actualizada |
+| `PUT /api/account/email` | `email`, `currentPassword` | `200` con la cuenta actualizada |
+| `PUT /api/account/password` | `currentPassword`, `newPassword` | `200` con `{ "ok": true }` |
+| `POST /api/account/mercadopago/connect` | — | `200` con `{ "authUrl": "https://auth.mercadopago.cl/authorization?..." }` |
+| `GET /api/account/mercadopago/callback` | — (la llama Mercado Pago, con `code` y `state`) | Redirige a `/profesional/cuenta.html?mp=conectado`, `?mp=cancelado` o `?mp=error` |
+| `DELETE /api/account/mercadopago` | — | `200` con la cuenta actualizada (`connected: false`) |
+
+**Cuenta:**
+
+```json
+{
+  "professional": { "id": 1, "businessName": "Estudio Luna", "service": "Tatuajes", "email": "luna@correo.cl", "slug": "estudio-luna" },
+  "mercadoPago": { "connected": true, "accountEmail": "pagos@estudioluna.cl", "connectedAt": "2026-10-25T22:00:00Z" }
+}
+```
+
+Reglas del servidor:
+
+- `businessName`: entre 2 y 60 caracteres. `service`: entre 3 y 40 caracteres.
+- **El `slug` no se puede cambiar:** si cambiara, dejarían de funcionar los enlaces que el profesional ya compartió.
+- Cambiar el correo o la contraseña exige `currentPassword`. Si es incorrecta, responde `400 VALIDATION` con `fields.currentPassword` (no `401`, para no cerrar la sesión por un error de tipeo).
+- El correo nuevo debe ser válido y no estar en uso (`409 EMAIL_TAKEN`, con `fields.email`).
+- La contraseña nueva cumple la misma regla del registro y debe ser distinta de la actual (`fields.newPassword`).
+
+**Conectar Mercado Pago (OAuth):**
+
+1. `connect` arma la dirección de autorización de Mercado Pago con el `client_id` de Qupo, un `state` aleatorio guardado en la sesión (protección contra CSRF) y la `redirect_uri` del `callback`.
+2. El profesional inicia sesión en Mercado Pago y autoriza a Qupo.
+3. Mercado Pago llama al `callback` con un `code`. El servidor verifica el `state`, cambia el `code` por el `access_token` y el `refresh_token` del profesional, los guarda **cifrados** y redirige a `cuenta.html?mp=conectado`. Si el profesional canceló, a `?mp=cancelado`; si algo falló, a `?mp=error`.
+4. Los tokens **nunca** se envían al frontend. El `access_token` dura 180 días y se renueva con el `refresh_token` antes de vencer.
+5. Los pagos de abonos (sección 5) se crean con el `access_token` del profesional: el dinero llega directo a su cuenta y Qupo no cobra comisión (`marketplace_fee` en 0).
+6. Si la política exige abono y el profesional no tiene Mercado Pago conectado, `POST /api/public/:slug/appointments` responde `409 PAYMENTS_NOT_READY` ("Este profesional aún no puede recibir abonos").
+
+---
+
 ## 5. Página pública de reservas (sin sesión)
 
 La dirección pública es `https://qupo.cl/{slug}`: el servidor entrega `reservar.html` para ese `slug`. Mientras esa ruta no exista, el frontend también acepta `reservar.html?slug={slug}`.
@@ -541,6 +581,7 @@ Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, rechazo, 
 | `panel.html`, `politica.html`, `disponibilidad.html` | `GET /api/auth/me` y `POST /api/auth/logout` (desde `session.js`) |
 | `politica.html` | `GET` y `PUT /api/policy`, `POST` y `DELETE /api/policy/followup-image` |
 | `disponibilidad.html` | `GET` y `PUT /api/availability` |
+| `cuenta.html` | Las rutas de 4.6 |
 | `panel.html` | `GET /api/policy`, `GET /api/appointments`, `GET /api/appointments/summary`, las seis acciones de 4.5 |
 | `reservar.html` | `GET /api/public/:slug`, `GET .../slots`, `POST .../holds`, `POST .../appointments` |
 | `pago.html` | `GET /api/public/bookings/:reference` |
@@ -578,11 +619,11 @@ Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, rechazo, 
 10. **Meses solo para reagendar:** `rescheduleOnlyMonths` en la disponibilidad.
 11. **Rubro o servicio:** se pide en el registro (`service`).
 12. **Pantallas:** restablecer contraseña (`restablecer.html`) y retorno del pago (`pago.html`).
+13. **Mi cuenta:** el profesional edita el nombre del negocio, el rubro, el correo y la contraseña, y conecta Mercado Pago por OAuth. El enlace (`slug`) no se puede cambiar.
 
 ### Pendientes
 
-1. **Página "Mi cuenta":** editar el nombre del negocio, el rubro y el correo. Las cuentas creadas antes del campo `service` hoy no tienen dónde agregarlo.
-2. **Pasarela de pago:** elegir entre Flow y Mercado Pago, y definir si cada profesional conecta su propia cuenta o el dinero pasa por una cuenta de la plataforma. Define devoluciones, comisiones y responsabilidad legal.
-3. **WhatsApp:** plantillas de mensajes a aprobar por Meta (confirmación, recordatorios con y sin "Reagendar", seguimiento).
-4. **Solicitud de datos personales:** cómo pide el cliente ver o eliminar sus datos (hoy la política dice que se lo pida al profesional).
-5. **Varios servicios con distinta duración:** mejora futura, fuera del MVP.
+1. **Pasarela de pago:** elegir entre Flow y Mercado Pago, y definir si cada profesional conecta su propia cuenta o el dinero pasa por una cuenta de la plataforma. Define devoluciones, comisiones y responsabilidad legal.
+2. **WhatsApp:** plantillas de mensajes a aprobar por Meta (confirmación, recordatorios con y sin "Reagendar", seguimiento).
+3. **Solicitud de datos personales:** cómo pide el cliente ver o eliminar sus datos (hoy la política dice que se lo pida al profesional).
+4. **Varios servicios con distinta duración:** mejora futura, fuera del MVP.

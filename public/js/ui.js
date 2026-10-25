@@ -130,7 +130,7 @@ export function policyLines({ requiresDeposit, reschedules, rescheduleDays, conf
   }
 
   lines.push('Registramos si asistes a tus citas. Solo el profesional puede ver ese historial.');
-  lines.push('Puedes pedirle al profesional ver o eliminar tus datos personales.');
+  lines.push('Para ver o eliminar tus datos personales, escribe a privacidad@qupo.cl indicando tu RUT o WhatsApp.');
   return lines;
 }
 
