@@ -243,13 +243,14 @@ Reagendar no es un estado propio: la cita mantiene su estado, cambia de fecha y 
 | Frontend | HTML, CSS y JavaScript |  |
 | Backend | Node.js con Express |  |
 | Base de datos | PostgreSQL | Restricción para evitar citas superpuestas. |
-| Pagos | Flow o Mercado Pago, en ambiente de pruebas | Confirmación por webhook; devoluciones por API. |
+| Pagos | Mercado Pago, en ambiente de pruebas; cada profesional conecta su cuenta (OAuth) | Confirmación por webhook; devoluciones por API. |
 | WhatsApp | API de WhatsApp Business en modo de pruebas | Requiere plantillas aprobadas por Meta. |
-| Correo | Resend, SendGrid u otro | Por definir. |
+| Correo | Nodemailer con una cuenta de Gmail | Gratis y ya instalado en el proyecto. |
+| Imágenes | Carpeta uploads/ del servidor, fuera de public/ | Solo imágenes: máximo 5 MB (referencia) y 2 MB (seguimiento). |
 | Imágenes | Cloudinary, S3 u otro | Por definir, con tamaño y formatos máximos. |
 | Calendario | Enlace de Google Calendar, sin API |  |
 | Tareas programadas | Proceso periódico (node-cron) que lee una tabla de tareas pendientes | La tabla permite retomar tareas si el servidor se reinicia. |
-| Hosting | Por definir | No debe dormir la app, o las tareas programadas fallan. |
+| Hosting | inc.cl (por confirmar soporte de Node.js y PostgreSQL) | No debe dormir la app, o las tareas programadas fallan. |
 | Control de versiones | Git y GitHub |  |
 
 **Frontend preparado para el backend.** Todas las pantallas piden y envían sus datos por un solo archivo, `api.js`, siguiendo el contrato de `docs/api.md`. Mientras no exista el servidor, las respuestas vienen de una API simulada (`mock-api.js`) que guarda los datos en el navegador, e incluye una pasarela de pago simulada. Cuando el backend esté listo, se cambia una sola línea (`USE_MOCK = false`) y las pantallas no se tocan.
@@ -274,14 +275,20 @@ Reagendar no es un estado propio: la cita mantiene su estado, cambia de fecha y 
 - Una solución para cualquier negocio que trabaje por Instagram o WhatsApp, adaptable con configuración y sin tocar código.
 - Clientes más protegidos: ven las reglas antes de pagar, y el abono se devuelve si el profesional rechaza, no confirma o cancela.
 
-## 13. Pendiente de definir
+## 13. Decisiones y pendientes
+
+### Decisiones tomadas
+
+- **Modelo de cobro:** cada profesional conecta su propia cuenta de Mercado Pago desde "Mi cuenta" (OAuth). Qupo crea los pagos a nombre del profesional y el abono llega directo a su cuenta; Qupo no intermedia dinero ni cobra comisión.
+- **Pasarela:** Mercado Pago, en ambiente de pruebas. Las devoluciones salen de la cuenta del profesional, que necesita saldo disponible, y pueden hacerse hasta 180 días después del pago. El costo de la devolución lo asume el profesional; si Mercado Pago reintegra o no la comisión del cobro queda por confirmar.
+- **WhatsApp:** número de prueba de Meta (envía hasta a 5 números verificados) con plantillas de categoría "Utilidad" aprobadas por Meta: confirmación, recordatorio con y sin "Reagendar" y seguimiento. El correo es el canal principal en la prueba.
+- **Correo:** Nodemailer (ya instalado en el proyecto) con una cuenta de Gmail y una contraseña de aplicación.
+- **Imágenes:** carpeta `uploads/` del servidor, fuera de `public/`, servidas solo al profesional dueño de la cita.
+- **Datos personales:** la política indica escribir a privacidad@qupo.cl con el RUT o WhatsApp. Qupo responde por correo con los datos o los elimina; las citas pasadas se conservan para el historial del profesional, pero sin nombre, RUT, WhatsApp, correo ni imágenes ("Cliente eliminado").
+- **Estrategia de pruebas:** casos de prueba manuales (acción, resultado esperado y obtenido), pruebas automáticas de las funciones con reglas con `node --test` (RUT, anticipación mínima, turnos, textos de la política) y una prueba piloto de 2 a 4 semanas con la tatuadora.
+
+### Pendientes
 
 - [ ] Integrantes y responsabilidades de cada uno.
-- [ ] Modelo de cobro: si cada profesional conecta su propia cuenta de la pasarela o si el dinero pasa por una cuenta de la plataforma. Define devoluciones, comisiones y responsabilidad legal.
-- [ ] Pasarela de pago elegida (Flow o Mercado Pago) y quién asume la comisión en las devoluciones.
-- [ ] Detalles de la integración con WhatsApp y plantillas a aprobar por Meta (confirmación, recordatorios con y sin "Reagendar", seguimiento).
-- [ ] Proveedor de correo y de almacenamiento de imágenes.
-- [ ] Hosting.
-- [ ] Página "Mi cuenta" para editar el nombre del negocio, el rubro y el correo.
-- [ ] Cómo pide el cliente ver o eliminar sus datos personales (hoy la política indica pedírselo al profesional).
-- [ ] Estrategia de pruebas.
+- [ ] Hosting: confirmar con inc.cl si su Web Hosting permite aplicaciones Node.js, bases de datos PostgreSQL y una app siempre encendida (necesaria para los recordatorios). Si no, usar una plataforma con plan gratuito o de prueba para la demostración.
+- [ ] Página "Mi cuenta": editar nombre del negocio, rubro, correo y contraseña, y conectar Mercado Pago (en desarrollo).
