@@ -979,3 +979,84 @@ export async function simulatePayment(reference, result) {
   save();
   return { ok: true };
 }
+
+/* =========================================================
+   Mi cuenta (docs/api.md, sección 4.6)
+   ========================================================= */
+const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+
+function accountView(professional) {
+  return {
+    professional: toPublic(professional),
+    mercadoPago: {
+      connected: Boolean(professional.mercadoPago),
+      accountEmail: professional.mercadoPago?.accountEmail ?? null,
+      connectedAt: professional.mercadoPago?.connectedAt ?? null,
+    },
+  };
+}
+
+// La contraseña actual se pide para cambiar el correo o la contraseña.
+// Se responde 400 (no 401) para no cerrar la sesión por un error de tipeo.
+function requireCurrentPassword(professional, currentPassword) {
+  if (!currentPassword || currentPassword !== professional.password) {
+    fail(400, 'VALIDATION', 'Revisa los datos ingresados.', { currentPassword: 'La contraseña actual no es correcta.' });
+  }
+}
+
+export async function getAccount() {
+  await wait();
+  return accountView(currentProfessional());
+}
+
+export async function updateAccount({ businessName, service }) {
+  await wait();
+  const professional = currentProfessional();
+  const name = String(businessName || '').trim();
+  const cleanService = String(service || '').trim();
+
+  const fields = {};
+  if (name.length < 2 || name.length > 60) fields.businessName = 'Escribe el nombre de tu negocio (máximo 60 caracteres).';
+  if (cleanService.length < 3 || cleanService.length > 40) fields.service = 'Escribe tu rubro, por ejemplo "Tatuajes" o "Peluquería".';
+  if (Object.keys(fields).length > 0) fail(400, 'VALIDATION', 'Revisa los datos ingresados.', fields);
+
+  professional.businessName = name;
+  professional.service = cleanService;
+  save();
+  return accountView(professional);
+}
+
+export async function changeEmail({ email, currentPassword }) {
+  await wait();
+  const professional = currentProfessional();
+  requireCurrentPassword(professional, currentPassword);
+
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    fail(400, 'VALIDATION', 'Revisa los datos ingresados.', { email: 'Escribe un correo válido.' });
+  }
+  if (load().professionals.some((item) => item.email === cleanEmail && item.id !== professional.id)) {
+    fail(409, 'EMAIL_TAKEN', 'Ese correo ya tiene una cuenta.', { email: 'Ese correo ya tiene una cuenta.' });
+  }
+
+  professional.email = cleanEmail;
+  save();
+  return accountView(professional);
+}
+
+export async function changePassword({ currentPassword, newPassword }) {
+  await wait();
+  const professional = currentProfessional();
+  requireCurrentPassword(professional, currentPassword);
+
+  if (!PASSWORD_RULE.test(newPassword || '')) {
+    fail(400, 'VALIDATION', 'Revisa los datos ingresados.', { newPassword: 'Usa al menos 8 caracteres, con letras y números.' });
+  }
+  if (newPassword === currentPassword) {
+    fail(400, 'VALIDATION', 'Revisa los datos ingresados.', { newPassword: 'La contraseña nueva debe ser distinta de la actual.' });
+  }
+
+  professional.password = newPassword; // el servidor real la guardará con bcrypt
+  save();
+  return { ok: true };
+}

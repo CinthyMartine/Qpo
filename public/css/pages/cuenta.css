@@ -1,0 +1,38 @@
+/* =========================================================
+   Qupo · Mi cuenta del profesional
+   ========================================================= */
+
+.account-layout {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 760px;
+  padding-bottom: var(--space-7);
+}
+
+.account-layout form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.account-layout form > .btn {
+  justify-self: start;
+}
+
+.account-layout .alert {
+  margin: 0;
+}
+
+.account-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.account-link__url {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}

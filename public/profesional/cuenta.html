@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mi cuenta · Qupo</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages/cuenta.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="container app-header__inner">
+      <a class="brand" href="/profesional/panel.html"><span class="brand__mark" aria-hidden="true"></span>Qupo</a>
+      <nav class="app-nav" aria-label="Principal">
+        <a class="app-nav__link" href="/profesional/panel.html">Panel</a>
+        <a class="app-nav__link" href="/profesional/politica.html">Política</a>
+        <a class="app-nav__link" href="/profesional/disponibilidad.html">Disponibilidad</a>
+        <a class="app-nav__link" href="/profesional/cuenta.html" aria-current="page">Mi cuenta</a>
+      </nav>
+      <div class="app-header__session">
+        <span class="app-header__user" id="session-name"></span>
+        <button class="btn btn--sm" type="button" id="logout-button">Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <h1>Mi cuenta</h1>
+      <p class="page-head__lead">Los datos de tu negocio y de tu acceso a Qupo.</p>
+    </div>
+
+    <p class="alert alert--warn" id="page-error" role="alert" tabindex="-1" hidden></p>
+
+    <div class="account-layout">
+
+      <!-- Tu negocio -->
+      <section class="card" aria-labelledby="business-title">
+        <h2 class="section__title" id="business-title">Tu negocio</h2>
+        <p class="section__lead">Tus clientes ven estos datos en tu página de reservas y en sus mensajes.</p>
+        <p class="alert" id="service-missing" hidden>Tu cuenta aún no tiene rubro. Agrégalo para que tus clientes lo vean.</p>
+
+        <form id="business-form" novalidate>
+          <div class="form-grid">
+            <div class="field" data-field="businessName">
+              <label class="field__label" for="businessName">Nombre de tu negocio</label>
+              <input class="field__input" id="businessName" name="businessName" type="text" autocomplete="organization">
+              <p class="field__error"></p>
+            </div>
+
+            <div class="field" data-field="service">
+              <label class="field__label" for="service">Rubro o servicio</label>
+              <input class="field__input" id="service" name="service" type="text" list="service-options" autocomplete="off" placeholder="Ej.: Tatuajes">
+              <datalist id="service-options">
+                <option value="Tatuajes"></option>
+                <option value="Peluquería"></option>
+                <option value="Barbería"></option>
+                <option value="Manicure y pedicure"></option>
+                <option value="Pestañas y cejas"></option>
+                <option value="Estética facial"></option>
+                <option value="Masajes"></option>
+                <option value="Odontología"></option>
+                <option value="Fotografía"></option>
+              </datalist>
+              <p class="field__error"></p>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field__label">Tu enlace de reservas</span>
+            <div class="account-link">
+              <code class="account-link__url" id="public-link">qupo.cl/…</code>
+              <button class="btn btn--sm" type="button" id="copy-link">Copiar enlace</button>
+            </div>
+            <p class="field__hint">El enlace no se puede cambiar: si cambiara, dejarían de funcionar los que ya compartiste.</p>
+          </div>
+
+          <p class="alert alert--ok" id="business-saved" role="status" hidden>Datos del negocio guardados.</p>
+          <button class="btn btn--primary" type="submit" id="business-button">Guardar cambios</button>
+        </form>
+      </section>
+
+      <!-- Correo -->
+      <section class="card" aria-labelledby="email-title">
+        <h2 class="section__title" id="email-title">Correo</h2>
+        <p class="section__lead">Lo usas para entrar a Qupo y ahí te llegan los avisos de tus reservas.</p>
+
+        <form id="email-form" novalidate>
+          <div class="form-grid">
+            <div class="field" data-field="email">
+              <label class="field__label" for="email">Correo</label>
+              <input class="field__input" id="email" name="email" type="email" autocomplete="email">
+              <p class="field__error"></p>
+            </div>
+
+            <div class="field" data-field="currentPassword">
+              <label class="field__label" for="email-current-password">Tu contraseña actual</label>
+              <input class="field__input" id="email-current-password" name="currentPassword" type="password" autocomplete="current-password">
+              <p class="field__hint">Por seguridad, la pedimos para cambiar el correo.</p>
+              <p class="field__error"></p>
+            </div>
+          </div>
+
+          <p class="alert alert--ok" id="email-saved" role="status" hidden>Correo actualizado. Desde ahora entras con el correo nuevo.</p>
+          <button class="btn btn--primary" type="submit" id="email-button">Cambiar correo</button>
+        </form>
+      </section>
+
+      <!-- Contraseña -->
+      <section class="card" aria-labelledby="password-title">
+        <h2 class="section__title" id="password-title">Contraseña</h2>
+
+        <form id="password-form" novalidate>
+          <div class="field" data-field="currentPassword">
+            <label class="field__label" for="current-password">Contraseña actual</label>
+            <div class="field__control">
+              <input class="field__input" id="current-password" name="currentPassword" type="password" autocomplete="current-password">
+              <button class="field__toggle" type="button" data-toggle-password="current-password" aria-controls="current-password">Mostrar</button>
+            </div>
+            <p class="field__error"></p>
+          </div>
+
+          <div class="form-grid">
+            <div class="field" data-field="newPassword">
+              <label class="field__label" for="new-password">Contraseña nueva</label>
+              <div class="field__control">
+                <input class="field__input" id="new-password" name="newPassword" type="password" autocomplete="new-password">
+                <button class="field__toggle" type="button" data-toggle-password="new-password" aria-controls="new-password">Mostrar</button>
+              </div>
+              <p class="field__hint">Mínimo 8 caracteres, con letras y números.</p>
+              <p class="field__error"></p>
+            </div>
+
+            <div class="field" data-field="newPasswordConfirm">
+              <label class="field__label" for="new-password-confirm">Repite la contraseña nueva</label>
+              <input class="field__input" id="new-password-confirm" name="newPasswordConfirm" type="password" autocomplete="new-password">
+              <p class="field__error"></p>
+            </div>
+          </div>
+
+          <p class="alert alert--ok" id="password-saved" role="status" hidden>Contraseña actualizada.</p>
+          <button class="btn btn--primary" type="submit" id="password-button">Cambiar contraseña</button>
+        </form>
+      </section>
+
+    </div>
+  </main>
+
+  <script type="module" src="/js/pages/cuenta.js"></script>
+</body>
+</html>
