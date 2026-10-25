@@ -668,3 +668,123 @@ export async function createAppointment(slug, formData) {
   // El servidor real devolverá la dirección de la pasarela; aquí no hay pasarela
   return { appointmentId: appointment.id, paymentUrl: null };
 }
+
+/* =========================================================
+   Enlaces únicos del cliente (docs/api.md, sección 6)
+   ========================================================= */
+// En la simulación el token es "cita-{idProfesional}-{idCita}", por ejemplo "cita-1-6".
+// El servidor real usará un token aleatorio de al menos 32 bytes, guardado como hash.
+// Además, el real enviará un enlace nuevo con cada recordatorio; aquí hay uno solo por cita.
+function findByToken(token) {
+  const match = /^cita-(\d+)-(\d+)$/.exec(String(token));
+  const professional = match && load().professionals.find((item) => item.id === Number(match[1]));
+  const appointment = professional && appointmentsOf(professional).find((item) => item.id === Number(match[2]));
+
+  if (!appointment) fail(404, 'NOT_FOUND', 'Este enlace no es válido.');
+  if (appointment.linkUsedAt) fail(410, 'LINK_USED', 'Este enlace ya fue usado.');
+  if (!OPEN_STATUSES.includes(appointment.status) || isPastIso(appointment.start)) {
+    fail(410, 'LINK_EXPIRED', 'Este enlace ya venció.');
+  }
+  return { professional, appointment };
+}
+
+// Lo que ve el cliente en cita.html
+function linkDetail(professional, appointment) {
+  const policy = appointment.policySnapshot || professional.policy || {};
+  return clone({
+    appointment: {
+      start: appointment.start,
+      status: appointment.status,
+      reschedulesLeft: appointment.reschedulesLeft,
+      reschedulesUsed: appointment.reschedulesUsed || 0,
+      durationMinutes: professional.availability?.slotMinutes ?? 60,
+    },
+    professional: {
+      businessName: professional.businessName,
+      service: professional.service,
+      address: policy.address || '',
+      instructions: policy.instructions || '',
+    },
+    depositAmount: appointment.deposit ? appointment.deposit.amount : null,
+  });
+}
+
+// Horas libres para reagendar: desde mañana hasta que venza el plazo,
+// contado desde la fecha ORIGINAL de la cita
+function rescheduleSlots(professional, appointment) {
+  const availability = professional.availability;
+  if (!availability) return [];
+
+  const policy = appointment.policySnapshot || professional.policy || {};
+  const last = toChileDate(appointment.originalStart || appointment.start);
+  last.setDate(last.getDate() + (policy.rescheduleDays || 0));
+
+  const todayKey = toKey(toChileDate(new Date()));
+  const lastKey = toKey(last);
+  const busy = busySlots(professional);
+
+  return availability.days
+    .filter((day) => day.date > todayKey && day.date <= lastKey)
+    .map((day) => ({
+      date: day.date,
+      slots: buildSlots(day.startTime, day.endTime, availability.slotMinutes)
+        .map((time) => ({ time, available: !busy.has(`${day.date} ${time}`) })),
+    }))
+    .filter((day) => day.slots.some((slot) => slot.available));
+}
+
+export async function getLink(token) {
+  await wait();
+  const { professional, appointment } = findByToken(token);
+  return linkDetail(professional, appointment);
+}
+
+// "Asistiré" no gasta el enlace: después se puede cancelar o reagendar
+export async function attendLink(token) {
+  await wait();
+  const { professional, appointment } = findByToken(token);
+  appointment.status = 'attended';
+  save();
+  return linkDetail(professional, appointment);
+}
+
+export async function cancelLink(token) {
+  await wait();
+  const { professional, appointment } = findByToken(token);
+  appointment.status = 'cancelled_client';
+  if (appointment.deposit) appointment.deposit.status = 'lost';
+  appointment.linkUsedAt = new Date().toISOString();
+  save();
+  return linkDetail(professional, appointment);
+}
+
+export async function getLinkSlots(token) {
+  await wait();
+  const { professional, appointment } = findByToken(token);
+  if (appointment.reschedulesLeft <= 0) fail(409, 'INVALID_STATE', 'Ya usaste todos tus reagendamientos.');
+  return { days: rescheduleSlots(professional, appointment) };
+}
+
+export async function rescheduleLink(token, { date, time }) {
+  await wait();
+  const { professional, appointment } = findByToken(token);
+  if (appointment.reschedulesLeft <= 0) fail(409, 'INVALID_STATE', 'Ya usaste todos tus reagendamientos.');
+
+  const slot = rescheduleSlots(professional, appointment)
+    .find((day) => day.date === date)?.slots
+    .find((item) => item.time === time);
+  if (!slot || !slot.available) fail(409, 'SLOT_TAKEN', 'Esa hora ya no está disponible. Elige otra.');
+
+  // Simulación: la hora se interpreta en la zona del navegador (Chile)
+  const [year, month, day] = date.split('-').map(Number);
+  const [hours, minutes] = time.split(':').map(Number);
+
+  appointment.originalStart = appointment.originalStart || appointment.start;
+  appointment.start = new Date(year, month - 1, day, hours, minutes).toISOString();
+  appointment.status = 'confirmed'; // la asistencia confirmada era para la fecha anterior
+  appointment.reschedulesUsed = (appointment.reschedulesUsed || 0) + 1;
+  appointment.reschedulesLeft -= 1;
+  appointment.linkUsedAt = new Date().toISOString();
+  save();
+  return linkDetail(professional, appointment);
+}

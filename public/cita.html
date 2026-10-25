@@ -21,12 +21,14 @@
 
   <main class="container container--narrow">
 
-    <!-- Enlace ya usado -->
-    <section class="card" id="state-used" hidden>
-      <h1 class="appt__title">Este enlace ya fue usado</h1>
-      <p class="alert alert--warn">Por seguridad, cada enlace funciona una sola vez.</p>
-      <p>Si necesitas hacer otro cambio en tu cita, escríbele directamente al profesional.</p>
+        <!-- Enlace usado, vencido o no válido -->
+    <section class="card" id="state-unavailable" hidden>
+      <h1 class="appt__title" id="unavailable-title"></h1>
+      <p class="alert alert--warn" id="unavailable-text"></p>
+      <p>Si necesitas hacer un cambio en tu cita, escríbele directamente al profesional.</p>
     </section>
+
+    <p class="alert alert--warn" id="page-error" role="alert" hidden></p>
 
     <!-- Detalle de la cita -->
     <section class="card appt" id="appointment">
@@ -53,6 +55,7 @@
       <h2 id="resched-title">Elige tu nuevo horario</h2>
       <p class="resched__note" id="resched-note">No pagas de nuevo. Solo se muestran las horas libres dentro de la vigencia de tu abono.</p>
       <div id="resched-days"></div>
+            <p class="alert" id="resched-empty" hidden>No quedan horas libres dentro de tu plazo para reagendar. Escríbele directamente al profesional.</p>
       <p class="resched__chosen" id="resched-chosen" aria-live="polite"></p>
       <div class="resched__actions">
         <button class="btn btn--primary" type="button" id="btn-confirm-resched" disabled>Confirmar nuevo horario</button>
@@ -70,7 +73,8 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
       <button class="modal__close" type="button" data-close aria-label="Cerrar">×</button>
       <h2 class="modal__title" id="cancel-title">¿Cancelar tu cita?</h2>
-      <p class="alert alert--warn" id="cancel-warning">Perderás tu abono de <strong id="cancel-deposit"></strong>. Esta acción no se puede deshacer.</p>
+            <p class="alert alert--warn" id="cancel-warning">Perderás tu abono de <strong id="cancel-deposit"></strong>. Esta acción no se puede deshacer.</p>
+      <p id="cancel-no-deposit" hidden>Esta acción no se puede deshacer.</p>
       <div class="modal__actions">
         <button class="btn btn--danger" type="button" id="btn-confirm-cancel">Sí, cancelar cita</button>
         <button class="btn" type="button" data-close>No, mantener mi cita</button>

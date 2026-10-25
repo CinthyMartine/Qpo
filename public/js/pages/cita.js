@@ -1,134 +1,171 @@
 // Qupo · Página de la cita (enlace único del recordatorio)
-import { formatLong, toKey, fromKey, googleCalendarUrl } from '../calendar.js';
-import { formatMoney, renderSummary } from '../ui.js';
-
-/* ---------- Datos de ejemplo (se reemplazan por la API en la Fase 3) ---------- */
-const PROFESSIONAL = {
-  name: 'Estudio de ejemplo',
-  service: 'Tatuaje',
-  address: 'Av. Providencia 1234, Santiago',
-  deposit: 15000,
-  policy: { requiresDeposit: true, reschedules: 1, rescheduleDays: 14 },
-};
-const SLOT_TIMES = ['10:00', '11:30', '14:00', '15:30', '17:00'];
-const DURATION_MINUTES = 90;
-
-const params = new URLSearchParams(window.location.search);
-
-function daysFromNow(days, time) {
-  const date = new Date();
-  const [hours, minutes] = time.split(':').map(Number);
-  date.setDate(date.getDate() + days);
-  date.setHours(hours, minutes, 0, 0);
-  return date;
-}
-
-const appointment = {
-  start: daysFromNow(5, '11:30'),
-  status: 'confirmed', // confirmed | attended | cancelled | rescheduled
-  reschedulesLeft: params.get('reagendos') === '0' ? 0 : PROFESSIONAL.policy.reschedules,
-};
+import { links } from '../api.js';
+import { formatLong, toChileDate, fromKey, googleCalendarUrl } from '../calendar.js';
+import { formatMoney, renderSummary, setBusy } from '../ui.js';
 
 const STATUS_BADGE = {
   confirmed: ['badge badge--info', 'Confirmada'],
   attended: ['badge badge--ok', 'Asistencia confirmada'],
-  cancelled: ['badge badge--warn', 'Cancelada'],
-  rescheduled: ['badge badge--info', 'Reagendada'],
+  cancelled_client: ['badge badge--warn', 'Cancelada'],
+};
+const OPEN_STATUSES = ['confirmed', 'attended'];
+
+// Pantallas para cuando el enlace no se puede usar
+const UNAVAILABLE = {
+  LINK_USED: ['Este enlace ya fue usado', 'Por seguridad, cada enlace sirve para un solo cambio.'],
+  LINK_EXPIRED: ['Este enlace ya venció', 'La fecha de la cita ya pasó o la cita ya no está activa.'],
+  NOT_FOUND: ['Este enlace no es válido', 'Revisa que el enlace esté completo, tal como te llegó en el mensaje.'],
 };
 
-let newSlot = null; // fecha y hora elegidas al reagendar
-
-/* ---------- Elementos ---------- */
+/* ---------- Elementos y utilidades ---------- */
 const $ = (id) => document.getElementById(id);
 const cancelModal = $('cancel-modal');
+const pageError = $('page-error');
 
-/* ---------- Utilidades ---------- */
+// Crea un elemento. El texto siempre va como textContent (nunca como HTML).
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
 function timeText(date) {
   return date.toTimeString().slice(0, 5);
 }
 
-function whenText(date = appointment.start) {
+/* ---------- Estado ---------- */
+const token = new URLSearchParams(window.location.search).get('t') || '';
+let detail = null;      // { appointment, professional, depositAmount } (lo envía la API)
+let linkUsed = false;   // cancelar o reagendar gastan el enlace
+let newSlot = null;     // { date: "2026-11-05", time: "10:00" } al reagendar
+
+const hasDeposit = () => detail.depositAmount !== null && detail.depositAmount !== undefined;
+const startDate = () => toChileDate(detail.appointment.start); // hora de Chile
+
+function whenText(date = startDate()) {
   return `${formatLong(date)} a las ${timeText(date)}`;
+}
+
+/* ---------- Errores ---------- */
+function showUnavailable(code) {
+  const [title, text] = UNAVAILABLE[code] || UNAVAILABLE.NOT_FOUND;
+  $('unavailable-title').textContent = title;
+  $('unavailable-text').textContent = text;
+  $('appointment').hidden = true;
+  $('reschedule-panel').hidden = true;
+  $('state-unavailable').hidden = false;
+}
+
+function showPageError(error) {
+  pageError.textContent = error.message;
+  pageError.hidden = false;
+  pageError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function handleError(error) {
+  if (error.status === 404 || error.status === 410) showUnavailable(error.code);
+  else showPageError(error);
 }
 
 /* ---------- Detalle de la cita ---------- */
 function renderAppointment() {
-  const [className, label] = STATUS_BADGE[appointment.status];
+  const { appointment, professional } = detail;
+
+  const [className, label] = STATUS_BADGE[appointment.status] || ['badge', 'Cita'];
   const badge = $('status-badge');
   badge.className = className;
   badge.textContent = label;
 
   renderSummary($('appointment-summary'), [
-  ['Profesional', PROFESSIONAL.name],
-  ['Fecha y hora', whenText()],
-  ['Dirección', PROFESSIONAL.address],
-  ...(PROFESSIONAL.policy.requiresDeposit ? [['Abono pagado', formatMoney(PROFESSIONAL.deposit)]] : []),
-]);
-$('resched-note').textContent = PROFESSIONAL.policy.requiresDeposit
-  ? 'No pagas de nuevo. Solo se muestran las horas libres dentro del plazo para reagendar.'
-  : 'Solo se muestran las horas libres dentro del plazo para reagendar.';
+    ['Profesional', professional.businessName],
+    ...(professional.service ? [['Servicio', professional.service]] : []),
+    ['Fecha y hora', whenText()],
+    ['Dirección', professional.address],
+    ...(professional.instructions ? [['Indicaciones', professional.instructions]] : []),
+    ...(hasDeposit() ? [['Abono pagado', formatMoney(detail.depositAmount)]] : []),
+  ]);
 
-  const canAct = appointment.status === 'confirmed';
+  $('resched-note').textContent = hasDeposit()
+    ? 'No pagas de nuevo. Solo se muestran las horas libres dentro del plazo para reagendar.'
+    : 'Solo se muestran las horas libres dentro del plazo para reagendar.';
+
+  // Después de "Asistiré" se puede seguir cancelando o reagendando
+  const canAct = OPEN_STATUSES.includes(appointment.status) && !linkUsed;
   $('actions').hidden = !canAct;
+  $('btn-attend').hidden = appointment.status === 'attended';
+  $('appointment').querySelector('.appt__ask').textContent = appointment.status === 'attended'
+    ? '¿Necesitas cambiar algo?'
+    : '¿Podrás asistir?';
 
   const left = appointment.reschedulesLeft;
-  $('btn-reschedule').disabled = left === 0;
-  $('reschedule-hint').textContent = left === 0
+  $('btn-reschedule').disabled = left <= 0;
+  $('reschedule-hint').textContent = left <= 0
     ? 'Ya usaste todos tus reagendamientos.'
     : `Te ${left === 1 ? 'queda 1 reagendamiento' : `quedan ${left} reagendamientos`}.`;
 }
 
 /* ---------- Resultado de una acción ---------- */
+function calendarLink() {
+  const { appointment, professional } = detail;
+  const link = el('a', 'btn btn--primary', 'Agregar a Google Calendar');
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.href = googleCalendarUrl({
+    title: `${professional.service || 'Cita'} en ${professional.businessName}`,
+    start: startDate(),
+    durationMinutes: appointment.durationMinutes,
+    location: professional.address,
+    details: 'Reserva hecha con Qupo.',
+  });
+  return link;
+}
+
 function showResult(kind) {
   const messages = {
     attended: ['alert alert--ok', `¡Listo! Confirmaste tu asistencia. Te esperamos el ${whenText()}.`],
-    cancelled: ['alert alert--warn', PROFESSIONAL.policy.requiresDeposit
-  ? 'Tu cita quedó cancelada y el abono no se devuelve, según la política de reserva.'
-  : 'Tu cita quedó cancelada.'],
-rescheduled: ['alert alert--ok', `Tu cita se movió al ${whenText()}.` +
-  (PROFESSIONAL.policy.requiresDeposit ? ' No pagaste de nuevo.' : '') +
-   ` Este enlace ya no se puede volver a usar.`],
+    cancelled: ['alert alert--warn', hasDeposit()
+      ? 'Tu cita quedó cancelada y el abono no se devuelve, según la política de reserva.'
+      : 'Tu cita quedó cancelada.'],
+    rescheduled: ['alert alert--ok', `Tu cita se movió al ${whenText()}.` +
+      (hasDeposit() ? ' No pagaste de nuevo.' : '') +
+      ' Este enlace ya no se puede volver a usar.'],
   };
+
   const [className, text] = messages[kind];
   const box = $('result');
-  box.replaceChildren();
+  box.replaceChildren(el('p', className, text));
 
-  const alert = document.createElement('p');
-  alert.className = className;
-  alert.textContent = text;
-  box.append(alert);
-
-  if (kind !== 'cancelled') {
-    const link = document.createElement('a');
-    link.className = 'btn btn--primary';
-    link.textContent = 'Agregar a Google Calendar';
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.href = googleCalendarUrl({
-      title: `${PROFESSIONAL.service} en ${PROFESSIONAL.name}`,
-      start: appointment.start,
-      durationMinutes: DURATION_MINUTES,
-      location: PROFESSIONAL.address,
-      details: 'Reserva hecha con Qupo.',
-    });
-    box.append(link);
+  if (kind === 'rescheduled') {
+    box.append(el('p', 'appt__hint', 'Si ya habías agregado la cita a tu calendario, borra el evento anterior y agrega el nuevo.'));
   }
+  if (kind !== 'cancelled') box.append(calendarLink());
 
   box.hidden = false;
   box.focus();
 }
 
 /* ---------- Asistiré ---------- */
-$('btn-attend').addEventListener('click', () => {
-  appointment.status = 'attended';
-  renderAppointment();
-  showResult('attended');
+$('btn-attend').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  pageError.hidden = true;
+  setBusy(button, true, 'Confirmando…');
+  try {
+    detail = await links.attend(token);
+    renderAppointment();
+    showResult('attended');
+  } catch (error) {
+    handleError(error);
+  } finally {
+    setBusy(button, false);
+  }
 });
 
 /* ---------- Cancelar ---------- */
 function openCancel() {
-  $('cancel-warning').hidden = !PROFESSIONAL.policy.requiresDeposit;
-  $('cancel-deposit').textContent = formatMoney(PROFESSIONAL.deposit);
+  $('cancel-warning').hidden = !hasDeposit();
+  $('cancel-no-deposit').hidden = hasDeposit();
+  $('cancel-deposit').textContent = hasDeposit() ? formatMoney(detail.depositAmount) : '';
   cancelModal.hidden = false;
   document.body.classList.add('is-locked');
   $('btn-confirm-cancel').focus();
@@ -146,77 +183,84 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !cancelModal.hidden) closeCancel();
 });
 
-$('btn-confirm-cancel').addEventListener('click', () => {
-  closeCancel();
-  appointment.status = 'cancelled';
-  renderAppointment();
-  showResult('cancelled');
+$('btn-confirm-cancel').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  pageError.hidden = true;
+  setBusy(button, true, 'Cancelando…');
+  try {
+    detail = await links.cancel(token);
+    linkUsed = true;
+    closeCancel();
+    $('reschedule-panel').hidden = true;
+    renderAppointment();
+    showResult('cancelled');
+  } catch (error) {
+    closeCancel();
+    handleError(error);
+  } finally {
+    setBusy(button, false);
+  }
 });
 
 /* ---------- Reagendar ---------- */
-// Días con horas libres: desde mañana hasta que venza el abono
-// (los días de vigencia se cuentan desde la fecha de la cita original).
-function getRescheduleDays() {
-  const first = new Date();
-  first.setHours(0, 0, 0, 0);
-  first.setDate(first.getDate() + 1);
+function renderRescheduleDays(days) {
+  const list = days
+    .map((day) => ({ ...day, times: day.slots.filter((slot) => slot.available).map((slot) => slot.time) }))
+    .filter((day) => day.times.length > 0);
 
-  const last = new Date(appointment.start);
-  last.setHours(0, 0, 0, 0);
-  last.setDate(last.getDate() + PROFESSIONAL.policy.rescheduleDays);
+  $('resched-empty').hidden = list.length > 0;
+  $('resched-days').replaceChildren(...list.map(({ date, times }) => {
+    const box = el('div', 'resched__day');
+    box.append(el('h3', 'resched__date', formatLong(fromKey(date))));
 
-  const currentKey = toKey(appointment.start);
-  const currentTime = timeText(appointment.start);
-  const days = [];
-
-  for (const day = new Date(first); day <= last; day.setDate(day.getDate() + 1)) {
-    if (day.getDay() === 0) continue; // domingo cerrado
-    const times = SLOT_TIMES.filter((time, index) => {
-      const busy = (day.getDate() + index) % 4 === 0;
-      const isCurrent = toKey(day) === currentKey && time === currentTime;
-      return !busy && !isCurrent;
+    const slots = el('div', 'resched__slots');
+    times.forEach((time) => {
+      const ticket = el('button', 'ticket');
+      ticket.type = 'button';
+      ticket.dataset.date = date;
+      ticket.dataset.time = time;
+      ticket.append(el('span', 'ticket__time', time), el('span', 'ticket__meta', 'Libre'));
+      slots.append(ticket);
     });
-    if (times.length > 0) days.push({ date: new Date(day), times });
-  }
-  return days;
+
+    box.append(slots);
+    return box;
+  }));
 }
 
-function renderRescheduleDays() {
-  $('resched-days').innerHTML = getRescheduleDays().map(({ date, times }) => `
-    <div class="resched__day">
-      <h3 class="resched__date">${formatLong(date)}</h3>
-      <div class="resched__slots">
-        ${times.map((time) => `
-          <button type="button" class="ticket" data-date="${toKey(date)}" data-time="${time}">
-            <span class="ticket__time">${time}</span>
-            <span class="ticket__meta">Libre</span>
-          </button>`).join('')}
-      </div>
-    </div>`).join('');
-}
-
-$('btn-reschedule').addEventListener('click', () => {
+$('btn-reschedule').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  pageError.hidden = true;
   newSlot = null;
   $('resched-chosen').textContent = '';
   $('btn-confirm-resched').disabled = true;
-  renderRescheduleDays();
-  $('reschedule-panel').hidden = false;
-  $('reschedule-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  setBusy(button, true, 'Buscando horas…');
+  try {
+    const { days } = await links.slots(token);
+    renderRescheduleDays(days);
+    $('reschedule-panel').hidden = false;
+    $('reschedule-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (error) {
+    handleError(error);
+  } finally {
+    setBusy(button, false);
+  }
 });
 
 $('resched-days').addEventListener('click', (event) => {
   const button = event.target.closest('.ticket');
   if (!button) return;
 
-  $('resched-days').querySelectorAll('.ticket--selected').forEach((el) => el.classList.remove('ticket--selected'));
+  $('resched-days').querySelectorAll('.ticket--selected').forEach((node) => node.classList.remove('ticket--selected'));
   button.classList.add('ticket--selected');
 
-  const [hours, minutes] = button.dataset.time.split(':').map(Number);
-  const date = fromKey(button.dataset.date);
-  date.setHours(hours, minutes, 0, 0);
-  newSlot = date;
+  newSlot = { date: button.dataset.date, time: button.dataset.time };
+  const [hours, minutes] = newSlot.time.split(':').map(Number);
+  const chosen = fromKey(newSlot.date);
+  chosen.setHours(hours, minutes, 0, 0);
 
-  $('resched-chosen').textContent = `Nuevo horario: ${whenText(date)}`;
+  $('resched-chosen').textContent = `Nuevo horario: ${whenText(chosen)}`;
   $('btn-confirm-resched').disabled = false;
 });
 
@@ -224,20 +268,37 @@ $('btn-back').addEventListener('click', () => {
   $('reschedule-panel').hidden = true;
 });
 
-$('btn-confirm-resched').addEventListener('click', () => {
+$('btn-confirm-resched').addEventListener('click', async (event) => {
   if (!newSlot) return;
-  appointment.start = newSlot;
-  appointment.reschedulesLeft -= 1;
-  appointment.status = 'rescheduled';
-  $('reschedule-panel').hidden = true;
-  renderAppointment();
-  showResult('rescheduled');
+  const button = event.currentTarget;
+  pageError.hidden = true;
+  setBusy(button, true, 'Guardando…');
+  try {
+    detail = await links.reschedule(token, newSlot);
+    linkUsed = true;
+    $('reschedule-panel').hidden = true;
+    renderAppointment();
+    showResult('rescheduled');
+  } catch (error) {
+    handleError(error);
+  } finally {
+    setBusy(button, false);
+  }
 });
 
 /* ---------- Inicio ---------- */
-if (params.get('estado') === 'usado') {
-  $('appointment').hidden = true;
-  $('state-used').hidden = false;
-} else {
-  renderAppointment();
+async function init() {
+  $('actions').hidden = true;
+  if (!token) {
+    showUnavailable('NOT_FOUND');
+    return;
+  }
+  try {
+    detail = await links.get(token);
+    renderAppointment();
+  } catch (error) {
+    handleError(error);
+  }
 }
+
+init();
