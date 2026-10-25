@@ -1,7 +1,7 @@
 // Qupo · Página pública de reservas
 import { booking } from '../api.js';
 import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey, nowInChile } from '../calendar.js';
-import { formatMoney, formatLead, normalizeWhatsapp, isEmail, renderSummary, policyLines, showApiError, setBusy } from '../ui.js';
+import { formatMoney, formatLead, normalizeWhatsapp, normalizeRut, formatRut, isEmail, renderSummary, policyLines, showApiError, setBusy } from '../ui.js';
 
 const MAX_MONTHS_AHEAD = 5;                 // el mes actual y los 5 siguientes
 const MAX_REFERENCE_BYTES = 5 * 1024 * 1024;
@@ -141,6 +141,8 @@ function whenText() {
 function openModal() {
   document.querySelectorAll('[data-when]').forEach((node) => { node.textContent = whenText(); });
   detailsForm.reset();
+  $('rut-field').hidden = false;
+  $('no-rut-hint').hidden = true;
   showErrors({});
   bookingError.hidden = true;
   showStep('step-details');
@@ -165,16 +167,22 @@ function validateDetails() {
   const form = detailsForm.elements;
   const errors = {};
   const whatsapp = normalizeWhatsapp(form.whatsapp.value);
+  const noRut = form.noRut.checked;
+  const rut = noRut ? null : normalizeRut(form.rut.value);
   const reference = form.reference.files[0];
 
   if (form.fullName.value.trim().length < 3) errors.fullName = 'Escribe tu nombre y apellido.';
+  if (!noRut) {
+    if (form.rut.value.trim() === '') errors.rut = 'Escribe tu RUT, o marca "No tengo RUT chileno".';
+    else if (!rut) errors.rut = 'Revisa tu RUT: el dígito verificador no coincide.';
+  }
   if (!whatsapp) errors.whatsapp = 'Escribe un número válido, por ejemplo +56 9 1234 5678.';
   if (!isEmail(form.email.value)) errors.email = 'Escribe un correo válido.';
   if (form.detail.value.trim().length < 10) errors.detail = 'Cuéntanos un poco más sobre lo que quieres.';
   if (reference && !reference.type.startsWith('image/')) errors.reference = 'El archivo debe ser una imagen.';
   else if (reference && reference.size > MAX_REFERENCE_BYTES) errors.reference = 'La imagen pesa más de 5 MB.';
 
-  return { errors, whatsapp };
+  return { errors, whatsapp, rut, noRut };
 }
 
 function showErrors(errors) {
@@ -188,7 +196,7 @@ function showErrors(errors) {
 
 detailsForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  const { errors, whatsapp } = validateDetails();
+  const { errors, whatsapp, rut, noRut } = validateDetails();
   showErrors(errors);
   if (Object.keys(errors).length > 0) {
     detailsForm.querySelector('.field--error .field__input').focus();
@@ -199,6 +207,8 @@ detailsForm.addEventListener('submit', (event) => {
   const reference = detailsForm.elements.reference.files[0];
   customer = {
     fullName: data.get('fullName').trim(),
+    rut,
+    noRut,
     whatsapp,
     email: data.get('email').trim(),
     instagram: data.get('instagram').trim(),
@@ -236,6 +246,8 @@ paymentForm.addEventListener('submit', async (event) => {
   const body = new FormData();
   body.append('holdId', selected.holdId);
   body.append('fullName', customer.fullName);
+  if (customer.rut) body.append('rut', customer.rut);
+  else body.append('noRut', 'true');
   body.append('whatsapp', customer.whatsapp);
   body.append('email', customer.email);
   body.append('instagram', customer.instagram);
@@ -266,12 +278,27 @@ paymentForm.addEventListener('submit', async (event) => {
 
 $('back-button').addEventListener('click', () => showStep('step-details'));
 
+// "No tengo RUT chileno": se oculta el campo y se identifica por WhatsApp
+detailsForm.elements.noRut.addEventListener('change', () => {
+  const noRut = detailsForm.elements.noRut.checked;
+  $('rut-field').hidden = noRut;
+  $('no-rut-hint').hidden = !noRut;
+  if (noRut) showErrors({});
+});
+
+// Al salir del campo, el RUT se muestra con puntos y guion
+detailsForm.elements.rut.addEventListener('blur', () => {
+  const rut = normalizeRut(detailsForm.elements.rut.value);
+  if (rut) detailsForm.elements.rut.value = formatRut(rut);
+});
+
 /* ---------- Paso 3: confirmación ---------- */
 function renderDone() {
   const { requiresDeposit, deposit, confirmHours } = professional.policy;
   renderSummary($('done-summary'), [
     ['Fecha y hora', whenText()],
     ['A nombre de', customer.fullName],
+    ...(customer.rut ? [['RUT', formatRut(customer.rut)]] : []),
     ['Avisos por', customer.channel === 'whatsapp' ? `WhatsApp (${customer.whatsapp})` : `Correo (${customer.email})`],
     ...(requiresDeposit ? [['Abono pagado', formatMoney(deposit)]] : []),
   ]);

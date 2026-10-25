@@ -69,6 +69,20 @@
           <p class="field__error"></p>
         </div>
 
+
+        <div class="field" data-field="rut" id="rut-field">
+          <label class="field__label" for="rut">RUT</label>
+          <input class="field__input" id="rut" name="rut" type="text" autocomplete="off" placeholder="12.345.678-5">
+          <p class="field__hint">Lo usamos para identificarte con el profesional.</p>
+          <p class="field__error"></p>
+        </div>
+
+        <label class="choice">
+          <input type="checkbox" id="noRut" name="noRut">
+          <span>No tengo RUT chileno</span>
+        </label>
+        <p class="field__hint" id="no-rut-hint" hidden>Te identificaremos por tu número de WhatsApp.</p>
+
         <div class="field" data-field="whatsapp">
           <label class="field__label" for="whatsapp">WhatsApp</label>
           <input class="field__input" id="whatsapp" name="whatsapp" type="tel" autocomplete="tel" placeholder="+56 9 1234 5678">

@@ -1,7 +1,7 @@
 // Qupo · Panel del profesional
 import { appointments as appointmentsApi, policy as policyApi } from '../api.js';
 import { WEEKDAYS, buildMonth, monthName, formatLong, toKey, fromKey, toChileDate, nowInChile } from '../calendar.js';
-import { formatMoney, showFieldErrors, showApiError, setBusy } from '../ui.js';
+import { formatMoney, formatRut, showFieldErrors, showApiError, setBusy } from '../ui.js';
 import { setupProfessionalPage } from '../session.js';
 /* ---------- Textos y estilos de cada estado ---------- */
 const STATUS = {
@@ -287,7 +287,7 @@ function renderItem(a) {
   if (a.deposit) head.append(el('span', ...DEPOSIT_STATUS[a.deposit.status]));
   head.append(historyBadge(a));
 
-  const contact = [a.customer.whatsapp, a.customer.email];
+    const contact = [a.customer.rut ? `RUT ${formatRut(a.customer.rut)}` : 'Sin RUT', a.customer.whatsapp, a.customer.email];
   if (a.customer.instagram) contact.push(a.customer.instagram);
   contact.push(`Avisos por ${a.customer.channel === 'whatsapp' ? 'WhatsApp' : 'correo'}`);
 

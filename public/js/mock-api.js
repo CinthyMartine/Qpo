@@ -6,7 +6,7 @@
 // Para borrar los datos de prueba, escribe en la consola del navegador:
 //   localStorage.removeItem('qupo-mock')
 import { toKey, toChileDate, buildSlots } from './calendar.js';
-import { minLeadHours } from './ui.js';
+import { minLeadHours, normalizeRut } from './ui.js';
 const STORAGE_KEY = 'qupo-mock';
 const DELAY_MS = 600; // espera simulada de cada respuesta
 
@@ -371,10 +371,15 @@ function appointmentsOf(professional) {
   return professional.appointments;
 }
 
-// Agrega el historial del cliente con este profesional (se cuenta por WhatsApp)
+// El cliente se identifica por su RUT; si no tiene, por su WhatsApp
+function clientKey(customer) {
+  return customer.rut ? `rut:${customer.rut}` : `whatsapp:${customer.whatsapp}`;
+}
+
+// Agrega el historial del cliente con este profesional
 function withHistory(list, appointment) {
-  const own = list.filter((item) =>
-    item.customer.whatsapp === appointment.customer.whatsapp && !HIDDEN_STATUSES.includes(item.status));
+  const key = clientKey(appointment.customer);
+  const own = list.filter((item) => clientKey(item.customer) === key && !HIDDEN_STATUSES.includes(item.status));
   const cancelled = own.filter((item) => item.status === 'cancelled_client');
   return {
     ...appointment,
@@ -642,6 +647,10 @@ export async function createAppointment(slug, formData) {
     fail(410, 'HOLD_EXPIRED', 'Se acabó el tiempo para reservar esta hora. Elige una hora de nuevo.');
   }
   if (text('acceptedPolicy') !== 'true') fail(400, 'VALIDATION', 'Debes aceptar la política para continuar.');
+    const rut = text('noRut') === 'true' ? null : normalizeRut(text('rut'));
+  if (text('noRut') !== 'true' && !rut) {
+    fail(400, 'VALIDATION', 'Revisa los datos ingresados.', { rut: 'Revisa tu RUT: el dígito verificador no coincide.' });
+  }
 
   const reference = formData.get('reference');
   let referenceUrl = null;
@@ -669,6 +678,7 @@ export async function createAppointment(slug, formData) {
     status: 'awaiting', // sin pasarela simulada: el pago se da por aprobado
     customer: {
       fullName: text('fullName'),
+      rut,
       whatsapp: text('whatsapp'),
       email: text('email'),
       instagram: text('instagram'),

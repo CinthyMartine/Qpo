@@ -176,3 +176,30 @@ export const LEAD_MARGIN_HOURS = 2;
 export function minLeadHours(confirmHours) {
   return confirmHours + LEAD_MARGIN_HOURS;
 }
+
+// Valida un RUT chileno con su dígito verificador (módulo 11).
+// Acepta "12.345.678-5", "12345678-5" o "123456785" y devuelve "12345678-5".
+// Si no es válido, devuelve null.
+export function normalizeRut(value) {
+  const clean = String(value).replace(/[^0-9kK]/g, '').toUpperCase();
+  const body = clean.slice(0, -1);
+  const digit = clean.slice(-1);
+  if (!/^\d{7,8}$/.test(body)) return null;
+
+  let sum = 0;
+  let factor = 2;
+  for (let i = body.length - 1; i >= 0; i -= 1) {
+    sum += Number(body[i]) * factor;
+    factor = factor === 7 ? 2 : factor + 1;
+  }
+  const rest = 11 - (sum % 11);
+  const expected = rest === 11 ? '0' : rest === 10 ? 'K' : String(rest);
+
+  return digit === expected ? `${body}-${digit}` : null;
+}
+
+// "12345678-5" -> "12.345.678-5"
+export function formatRut(rut) {
+  const [body, digit] = rut.split('-');
+  return `${Number(body).toLocaleString('es-CL')}-${digit}`;
+}
