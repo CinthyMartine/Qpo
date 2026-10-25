@@ -590,6 +590,7 @@ function findPublished(slug) {
 
 // Horas ocupadas: citas activas y bloqueos vigentes. Formato "2026-11-05 10:00"
 function busySlots(professional) {
+  expireUnpaid(professional);
   const data = load();
   data.holds = (data.holds || []).filter((hold) => new Date(hold.expiresAt) > new Date());
 
@@ -729,7 +730,7 @@ export async function createAppointment(slug, formData) {
   const appointment = {
     id: list.reduce((max, item) => Math.max(max, item.id), 0) + 1,
     start,
-    status: 'awaiting', // sin pasarela simulada: el pago se da por aprobado
+        status: policy.requiresDeposit ? 'pending_payment' : 'awaiting', // con abono, espera la pasarela
     customer: {
       fullName: text('fullName'),
       rut,
@@ -740,22 +741,31 @@ export async function createAppointment(slug, formData) {
     },
     detail: text('detail'),
     referenceUrl,
-    paidAt: now.toISOString(),
-    confirmDeadline: new Date(now.getTime() + policy.confirmHours * 3600000).toISOString(),
+    paidAt: policy.requiresDeposit ? null : now.toISOString(),
+    confirmDeadline: policy.requiresDeposit ? null : new Date(now.getTime() + policy.confirmHours * 3600000).toISOString(),
     reschedulesUsed: 0,
     reschedulesLeft: policy.reschedules,
     deposit: policy.requiresDeposit
       ? { amount: policy.deposit, status: 'active', refundedAt: null, refundReason: '' }
       : null,
     policySnapshot: clone(policy), // la política vigente al reservar
+    reference: newReference(),
+    createdAt: now.toISOString(),
+    paymentStatus: policy.requiresDeposit ? 'pending' : null,
   };
 
   list.push(appointment);
   data.holds = data.holds.filter((item) => item.id !== hold.id);
   save();
 
-  // El servidor real devolverá la dirección de la pasarela; aquí no hay pasarela
-  return { appointmentId: appointment.id, paymentUrl: null };
+    // Con abono: se va a la pasarela (aquí, la simulada). Sin abono: no hay pago.
+  return {
+    appointmentId: appointment.id,
+    reference: appointment.reference,
+    paymentUrl: policy.requiresDeposit
+      ? `/pasarela-simulada.html?r=${encodeURIComponent(appointment.reference)}`
+      : null,
+  };
 }
 
 /* =========================================================
@@ -888,4 +898,84 @@ export async function rescheduleLink(token, { date, time }) {
   appointment.linkUsedAt = new Date().toISOString();
   save();
   return linkDetail(professional, appointment);
+}
+
+/* =========================================================
+   Pagos (docs/api.md, secciones 5 y 7)
+   ========================================================= */
+// Código de la reserva que ve el cliente, por ejemplo "QP-M2X9K-4F7A"
+function newReference() {
+  const time = Date.now().toString(36).toUpperCase();
+  const random = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `QP-${time}-${random}`;
+}
+
+function findByReference(reference) {
+  for (const professional of load().professionals) {
+    const appointment = appointmentsOf(professional).find((item) => item.reference === reference);
+    if (appointment) return { professional, appointment };
+  }
+  return fail(404, 'NOT_FOUND', 'No encontramos esta reserva.');
+}
+
+// Reservas que no se pagaron a tiempo: se liberan
+function expireUnpaid(professional) {
+  let changed = false;
+  appointmentsOf(professional).forEach((item) => {
+    if (item.status === 'pending_payment' && Date.now() - new Date(item.createdAt) > HOLD_MINUTES * 60000) {
+      item.status = 'expired';
+      changed = true;
+    }
+  });
+  if (changed) save();
+}
+
+// Estado del pago para pago.html (solo datos que el cliente ya conoce)
+export async function getBookingStatus(reference) {
+  await wait();
+  const { professional, appointment } = findByReference(reference);
+  expireUnpaid(professional);
+  const policy = appointment.policySnapshot || professional.policy || {};
+
+  let status = 'approved';
+  if (appointment.status === 'pending_payment') status = 'pending';
+  else if (appointment.paymentStatus === 'rejected') status = 'rejected';
+  else if (appointment.status === 'expired') status = 'expired';
+
+  return {
+    status,
+    reference,
+    start: appointment.start,
+    businessName: professional.businessName,
+    slug: professional.slug,
+    depositAmount: appointment.deposit ? appointment.deposit.amount : null,
+    confirmHours: policy.confirmHours,
+    channel: appointment.customer.channel,
+  };
+}
+
+// SOLO SIMULACIÓN: hace lo que haría el webhook de la pasarela (sección 7).
+// La usa pasarela-simulada.html; el servidor real no tendrá esta función.
+export async function simulatePayment(reference, result) {
+  await wait();
+  const { professional, appointment } = findByReference(reference);
+  expireUnpaid(professional);
+  if (appointment.status !== 'pending_payment') fail(409, 'INVALID_STATE', 'Esta reserva ya no espera un pago.');
+
+  const policy = appointment.policySnapshot || professional.policy;
+  const now = new Date();
+
+  if (result === 'approved') {
+    appointment.status = 'awaiting';
+    appointment.paymentStatus = 'approved';
+    appointment.paidAt = now.toISOString();
+    appointment.confirmDeadline = new Date(now.getTime() + policy.confirmHours * 3600000).toISOString();
+  } else if (result === 'rejected') {
+    appointment.status = 'expired'; // la hora se libera
+    appointment.paymentStatus = 'rejected';
+  } else {
+    appointment.paymentStatus = 'pending'; // sigue esperando
+  }
+  save();
+  return { ok: true };
 }

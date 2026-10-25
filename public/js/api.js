@@ -145,6 +145,7 @@ export const booking = {
   slots: (slug, month) => call('getPublicSlots', [slug, month], 'GET', `/public/${enc(slug)}/slots?${query({ month })}`),
   hold: (slug, data) => call('createHold', [slug, data], 'POST', `/public/${enc(slug)}/holds`, data),
   create: (slug, formData) => call('createAppointment', [slug, formData], 'POST', `/public/${enc(slug)}/appointments`, formData),
+    status: (reference) => call('getBookingStatus', [reference], 'GET', `/public/bookings/${enc(reference)}`),
 };
 
 // Sección 6: enlaces únicos del cliente

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pasarela simulada · Qupo</title>
+  <meta name="robots" content="noindex">
+
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+</head>
+<body>
+  <!--
+    SOLO PARA PRUEBAS. Reemplaza a Flow o Mercado Pago mientras no exista el backend.
+    Se borra cuando se conecte la pasarela real.
+  -->
+  <main class="container container--narrow">
+    <section class="card">
+      <p><span class="badge badge--pending">Simulación</span></p>
+      <h1>Pasarela de pago simulada</h1>
+      <p>Esta página reemplaza a la pasarela real mientras no existe el backend. Elige qué resultado quieres probar.</p>
+      <p>Reserva: <strong id="reference"></strong></p>
+
+      <div class="modal__actions">
+        <button class="btn btn--primary" type="button" data-result="approved">Aprobar pago</button>
+        <button class="btn" type="button" data-result="pending">Dejar pendiente</button>
+        <button class="btn btn--danger" type="button" data-result="rejected">Rechazar pago</button>
+      </div>
+      <p class="alert alert--warn" id="error" role="alert" hidden></p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { simulatePayment } from '/js/mock-api.js';
+
+    const reference = new URLSearchParams(window.location.search).get('r') || '';
+    document.getElementById('reference').textContent = reference || '(sin código)';
+
+    document.querySelectorAll('[data-result]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const error = document.getElementById('error');
+        error.hidden = true;
+        document.querySelectorAll('[data-result]').forEach((item) => { item.disabled = true; });
+
+        try {
+          await simulatePayment(reference, button.dataset.result);
+          // Igual que la pasarela real: vuelve a Qupo con el código de la reserva
+          window.location.replace(`/pago.html?r=${encodeURIComponent(reference)}`);
+        } catch (problem) {
+          error.textContent = problem?.error?.message || 'No se pudo simular el pago.';
+          error.hidden = false;
+          document.querySelectorAll('[data-result]').forEach((item) => { item.disabled = false; });
+        }
+      });
+    });
+  </script>
+</body>
+</html>
