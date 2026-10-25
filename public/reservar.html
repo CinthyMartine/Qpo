@@ -56,7 +56,9 @@
   <!-- Ventana de reserva -->
   <div class="modal-overlay" id="booking-modal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-label="Reserva de hora">
-      <button class="modal__close" type="button" data-close aria-label="Cerrar">×</button>
+            <button class="modal__close" type="button" data-close aria-label="Cerrar">×</button>
+
+      <p class="hold-timer" id="hold-timer" role="timer" hidden></p>
 
       <!-- Paso 1: datos del cliente -->
       <form id="step-details" novalidate>
@@ -161,6 +163,16 @@
         <ol class="next-steps" id="next-steps"></ol>
         <div class="modal__actions">
           <button class="btn btn--primary" type="button" data-close>Volver al calendario</button>
+        </div>
+      </section>
+
+      <!-- Se acabó el tiempo del bloqueo -->
+      <section id="step-expired" hidden>
+        <h2 class="modal__title">Se acabó el tiempo</h2>
+        <p>Guardamos tu hora por unos minutos mientras completabas tus datos. Como el tiempo terminó, la liberamos para otras personas.</p>
+        <p>Puedes elegirla de nuevo si sigue disponible.</p>
+        <div class="modal__actions">
+          <button class="btn btn--primary" type="button" id="expired-close" data-close>Elegir otra hora</button>
         </div>
       </section>
     </div>

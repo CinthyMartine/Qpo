@@ -127,9 +127,52 @@ function changeMonth(step) {
   loadMonth();
 }
 
+/* ---------- Tiempo del bloqueo de la hora ---------- */
+const WARNING_SECONDS = 120; // en los últimos 2 minutos el aviso se pone rojo
+let holdTimer = null;
+let holdExpired = false;
+
+function stopHoldTimer() {
+  clearInterval(holdTimer);
+  holdTimer = null;
+}
+
+function expireHold() {
+  stopHoldTimer();
+  holdExpired = true;
+  $('hold-timer').hidden = true;
+  showStep('step-expired');
+  $('expired-close').focus();
+}
+
+// Se calcula desde expiresAt (lo envía la API), no contando segundos,
+// así sigue siendo exacto aunque la pestaña quede en segundo plano
+function updateHoldTimer() {
+  const left = Math.max(0, Math.round((new Date(selected.expiresAt) - Date.now()) / 1000));
+  const timer = $('hold-timer');
+  timer.textContent = `Tu hora está reservada por ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} min`;
+  timer.classList.toggle('hold-timer--low', left <= WARNING_SECONDS);
+
+  if (left > 0) return;
+  // Si justo se está pagando, se espera la respuesta de la API
+  if ($('pay-button').disabled) {
+    stopHoldTimer();
+    return;
+  }
+  expireHold();
+}
+
+function startHoldTimer() {
+  stopHoldTimer();
+  holdExpired = false;
+  $('hold-timer').hidden = false;
+  updateHoldTimer();
+  holdTimer = setInterval(updateHoldTimer, 1000);
+}
+
 /* ---------- Ventana de reserva ---------- */
 function showStep(id) {
-  ['step-details', 'step-payment', 'step-done'].forEach((step) => {
+    ['step-details', 'step-payment', 'step-done', 'step-expired'].forEach((step) => {
     $(step).hidden = step !== id;
   });
 }
@@ -146,19 +189,23 @@ function openModal() {
   showErrors({});
   bookingError.hidden = true;
   showStep('step-details');
+  startHoldTimer();
   modal.hidden = false;
   document.body.classList.add('is-locked');
   $('fullName').focus();
 }
 
 function closeModal() {
-  const wasBooked = !$('step-done').hidden;
+  // Si se reservó o se acabó el tiempo, el mes cambió: se vuelve a pedir
+  const mustRefresh = !$('step-done').hidden || holdExpired;
+  stopHoldTimer();
+  $('hold-timer').hidden = true;
   modal.hidden = true;
   document.body.classList.remove('is-locked');
   selected = null;
   customer = null;
-  // Si se reservó, la hora ya está ocupada: se vuelve a pedir el mes
-  loadMonth({ force: wasBooked });
+  holdExpired = false;
+  loadMonth({ force: mustRefresh });
   $('calendar-title').focus();
 }
 
@@ -267,10 +314,13 @@ paymentForm.addEventListener('submit', async (event) => {
       window.location.href = paymentUrl;
       return;
     }
+    stopHoldTimer();
+    $('hold-timer').hidden = true;
     renderDone();
     showStep('step-done');
-  } catch (error) {
-    showApiError(null, error, bookingError);
+    } catch (error) {
+    if (error.code === 'HOLD_EXPIRED') expireHold();
+    else showApiError(null, error, bookingError);
   } finally {
     setBusy(payButton, false);
   }
