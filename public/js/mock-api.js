@@ -252,16 +252,36 @@ export async function deleteFollowupImage() {
    ========================================================= */
 const SLOT_MINUTES = [30, 45, 60, 90, 120, 180, 240];
 
+// Último día hasta el que pueden reagendar las citas vigentes ("2026-12-09"), o null.
+// Sirve para avisar al profesional qué meses necesita configurar para reagendamientos.
+function rescheduleUntil(professional) {
+  const policy = professional.policy || {};
+  let last = null;
+
+  appointmentsOf(professional)
+    .filter((item) => OPEN_STATUSES.includes(item.status) && !isPastIso(item.start) && item.reschedulesLeft > 0)
+    .forEach((item) => {
+      const days = (item.policySnapshot || policy).rescheduleDays || 0;
+      const end = toChileDate(item.originalStart || item.start);
+      end.setDate(end.getDate() + days);
+      const key = toKey(end);
+      if (!last || key > last) last = key;
+    });
+
+  return last;
+}
+
 export async function getAvailability() {
   await wait();
   const professional = currentProfessional();
   if (!professional.availability) fail(404, 'NOT_FOUND', 'Aún no defines tu disponibilidad.');
-  return professional.availability;
+  return { ...professional.availability, rescheduleUntil: rescheduleUntil(professional) };
 }
 
 export async function saveAvailability(availability) {
   await wait();
   const professional = currentProfessional();
+  const rescheduleOnly = availability.rescheduleOnlyMonths || [];
 
   // El servidor real valida todo; aquí solo lo principal
   if (!SLOT_MINUTES.includes(availability.slotMinutes)) {
@@ -270,13 +290,16 @@ export async function saveAvailability(availability) {
   if (!availability.months || availability.months.length === 0) {
     fail(400, 'VALIDATION', 'Abre al menos un mes para recibir reservas.');
   }
+  if (rescheduleOnly.some((key) => availability.months.includes(key))) {
+    fail(400, 'VALIDATION', 'Un mes no puede estar abierto y solo para reagendar a la vez.');
+  }
   if (!availability.days || availability.days.length === 0) {
     fail(400, 'VALIDATION', 'Abre al menos un día con horario para que tus clientes puedan reservar.');
   }
 
-  professional.availability = availability;
+  professional.availability = { ...availability, rescheduleOnlyMonths: rescheduleOnly };
   save();
-  return availability;
+  return { ...professional.availability, rescheduleUntil: rescheduleUntil(professional) };
 }
 
 /* =========================================================
