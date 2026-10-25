@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Qupo · Sistema de diseño</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="/css/variables.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <style>
+        /* Solo para esta página de prueba */
+        .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-6); }
+        .swatch { padding: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-md); font-size: var(--text-xs); font-weight: var(--weight-semibold); }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <h1>Sistema de diseño de Qupo</h1>
+        <p>Colores, tipografía y espaciados que usan todas las pantallas.</p>
+
+        <h2>Colores</h2>
+        <div class="swatches">
+        <div class="swatch" style="background:var(--color-surface)">surface</div>
+        <div class="swatch" style="background:var(--color-accent);color:var(--color-on-accent)">accent</div>
+        <div class="swatch" style="background:var(--color-accent-soft)">accent-soft</div>
+        <div class="swatch" style="background:var(--color-stub);color:var(--color-on-stub)">stub</div>
+        <div class="swatch" style="background:var(--color-busy)">busy</div>
+        <div class="swatch" style="background:var(--color-ok-soft);color:var(--color-ok)">ok</div>
+        <div class="swatch" style="background:var(--color-warn-soft);color:var(--color-warn)">warn</div>
+        </div>
+
+        <h2>Tipografía</h2>
+        <h1>Título nivel 1</h1>
+        <h2>Título nivel 2</h2>
+        <h3>Título nivel 3</h3>
+        <p>Texto de párrafo. Reserva tu hora, paga el abono y recibe la confirmación por WhatsApp y correo.</p>
+        <p style="color:var(--color-muted);font-size:var(--text-sm)">Texto secundario para ayudas y notas.</p>
+        <p><a href="#">Un enlace de ejemplo</a></p>
+
+            <h2>Botones</h2>
+    <p>
+      <button class="btn btn--primary">Reservar hora</button>
+      <button class="btn">Reagendar</button>
+      <button class="btn btn--danger">Cancelar cita</button>
+      <button class="btn btn--primary" disabled>Deshabilitado</button>
+    </p>
+
+    <h2>Formulario</h2>
+    <div class="card" style="max-width:420px">
+      <div class="field">
+        <label class="field__label" for="nombre">Nombre</label>
+        <input class="field__input" id="nombre" type="text" placeholder="Tu nombre y apellido">
+      </div>
+      <div class="field">
+        <label class="field__label" for="whatsapp">WhatsApp</label>
+        <input class="field__input" id="whatsapp" type="tel" placeholder="+56 9 1234 5678">
+        <p class="field__hint">Te enviaremos los avisos de tu hora.</p>
+      </div>
+      <div class="field field--error">
+        <label class="field__label" for="correo">Correo</label>
+        <input class="field__input" id="correo" type="email" value="correo-incompleto">
+        <p class="field__error">Escribe un correo válido.</p>
+      </div>
+      <label class="choice"><input type="checkbox"> Acepto la política de abono y asistencia</label>
+    </div>
+
+    <h2>Etiquetas de estado</h2>
+    <p>
+      <span class="badge badge--pending">En espera</span>
+      <span class="badge badge--info">Confirmada</span>
+      <span class="badge badge--ok">Realizada</span>
+      <span class="badge badge--warn">No asistió</span>
+      <span class="badge">Cancelada</span>
+    </p>
+
+    <h2>Horas (ticket)</h2>
+    <p style="display:flex;gap:var(--space-3);flex-wrap:wrap">
+      <button class="ticket"><span class="ticket__time">10:00</span><span class="ticket__meta">60 min</span></button>
+      <button class="ticket ticket--selected"><span class="ticket__time">11:30</span><span class="ticket__meta">Tu hora</span></button>
+      <button class="ticket ticket--busy" disabled><span class="ticket__time">15:00</span><span class="ticket__meta">Ocupada</span></button>
+    </p>
+
+    <h2>Abono y avisos</h2>
+    <div class="deposit" style="max-width:320px">
+      <span class="deposit__amount">$15.000</span>
+      <span class="deposit__note">Abono para reservar tu hora</span>
+    </div>
+    <p class="alert alert--ok">Tu hora quedó reservada.</p>
+    <p class="alert alert--warn">Si cancelas, perderás tu abono.</p>
+
+    <h2>Modal</h2>
+    <button class="btn btn--primary" id="abrir-modal">Abrir modal</button>
+
+    <div class="modal-overlay" id="modal-demo" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+        <button class="modal__close" id="cerrar-modal" aria-label="Cerrar">×</button>
+        <h2 class="modal__title" id="modal-titulo">Confirma tu reserva</h2>
+        <p>Jueves 5 de noviembre, 11:30.</p>
+        <div class="modal__actions">
+          <button class="btn btn--primary">Pagar abono</button>
+          <button class="btn" id="cancelar-modal">Volver</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const modal = document.getElementById('modal-demo');
+      const abrir = () => { modal.hidden = false; document.body.classList.add('is-locked'); };
+      const cerrar = () => { modal.hidden = true; document.body.classList.remove('is-locked'); };
+      document.getElementById('abrir-modal').addEventListener('click', abrir);
+      document.getElementById('cerrar-modal').addEventListener('click', cerrar);
+      document.getElementById('cancelar-modal').addEventListener('click', cerrar);
+    </script>
+    </main>
+</body>
+</html>

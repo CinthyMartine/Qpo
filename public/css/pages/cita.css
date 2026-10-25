@@ -1,0 +1,105 @@
+/* =========================================================
+   Qupo · Página de la cita (enlace único)
+   ========================================================= */
+
+.container--narrow {
+  max-width: 640px;
+}
+
+.appt {
+  margin-bottom: var(--space-5);
+}
+
+.appt__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.appt__title {
+  margin: 0;
+  font-size: var(--text-2xl);
+}
+
+.appt__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-line);
+}
+
+.appt__ask {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: var(--weight-bold);
+}
+
+.appt__hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.appt__result {
+  margin-top: var(--space-5);
+}
+
+.appt__result:focus {
+  outline: none;
+}
+
+.appt__result .alert {
+  margin-bottom: var(--space-4);
+}
+
+/* ---------- Reagendar ---------- */
+.resched {
+  margin-bottom: var(--space-5);
+}
+
+.resched__note {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.resched__day {
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-line);
+}
+
+.resched__date {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-base);
+  text-transform: capitalize;
+}
+
+.resched__slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.resched__chosen {
+  min-height: 1.5em;
+  margin: var(--space-4) 0 var(--space-3);
+  color: var(--color-accent);
+  font-weight: var(--weight-bold);
+}
+
+.resched__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+@media (max-width: 520px) {
+  .appt__actions .btn,
+  .resched__actions .btn {
+    flex: 1 1 100%;
+  }
+}

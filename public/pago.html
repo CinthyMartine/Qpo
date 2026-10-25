@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tu pago · Qupo</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages/cita.css">
+</head>
+<body>
+  <header class="site-header container container--narrow">
+    <a class="brand" href="/"><span class="brand__mark" aria-hidden="true"></span>Qupo</a>
+  </header>
+
+  <main class="container container--narrow">
+    <p class="alert alert--warn" id="page-error" role="alert" hidden></p>
+
+    <!-- Revisando -->
+    <section class="card appt" id="state-loading">
+      <h1 class="appt__title">Revisando tu pago…</h1>
+      <p>Esto toma solo un momento.</p>
+    </section>
+
+    <!-- Pago aprobado -->
+    <section class="card appt" id="state-approved" hidden>
+      <div class="appt__head">
+        <h1 class="appt__title">¡Pago recibido!</h1>
+        <span class="badge badge--pending">En espera de confirmación</span>
+      </div>
+      <dl class="summary" id="approved-summary"></dl>
+      <h2>Qué sigue</h2>
+      <ol id="approved-steps"></ol>
+    </section>
+
+    <!-- Pago pendiente -->
+    <section class="card appt" id="state-pending" hidden>
+      <h1 class="appt__title">Estamos confirmando tu pago</h1>
+      <p class="alert" id="pending-note">La pasarela todavía no nos confirma el pago. Suele tardar unos segundos: esta página se revisa sola.</p>
+      <p>Tu hora sigue reservada mientras tanto. <strong>No vuelvas a pagar.</strong></p>
+      <button class="btn" type="button" id="btn-refresh">Revisar de nuevo</button>
+    </section>
+
+    <!-- Pago rechazado -->
+    <section class="card appt" id="state-rejected" hidden>
+      <h1 class="appt__title">El pago no se completó</h1>
+      <p class="alert alert--warn">La pasarela rechazó el pago o lo cancelaste. No se hizo ningún cobro y la hora quedó libre.</p>
+      <a class="btn btn--primary" id="rejected-link" href="/">Elegir una hora de nuevo</a>
+    </section>
+
+    <!-- Tiempo para pagar vencido -->
+    <section class="card appt" id="state-expired" hidden>
+      <h1 class="appt__title">Esta reserva ya no está activa</h1>
+      <p class="alert alert--warn">El tiempo para pagar terminó y la hora se liberó para otras personas.</p>
+      <a class="btn btn--primary" id="expired-link" href="/">Elegir una hora de nuevo</a>
+    </section>
+
+    <!-- No existe -->
+    <section class="card appt" id="state-notfound" hidden>
+      <h1 class="appt__title">No encontramos esta reserva</h1>
+      <p>Revisa que el enlace esté completo o escríbele directamente al profesional.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer container container--narrow">
+    <p>Reservas con Qupo</p>
+  </footer>
+
+  <script type="module" src="/js/pages/pago.js"></script>
+</body>
+</html>

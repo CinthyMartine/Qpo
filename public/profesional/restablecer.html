@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nueva contraseña · Qupo</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages/auth.css">
+</head>
+<body>
+  <div class="auth">
+    <aside class="auth__aside">
+      <a class="brand" href="/"><span class="brand__mark" aria-hidden="true"></span>Qupo</a>
+
+      <div class="auth__pitch">
+        <h2>Vuelve a tu agenda en un minuto.</h2>
+        <ul class="auth__points">
+          <li>Elige una contraseña nueva.</li>
+          <li>Tus reservas y tu política siguen tal como las dejaste.</li>
+        </ul>
+      </div>
+
+      <div class="auth__tickets" aria-hidden="true">
+        <div class="ticket"><span class="ticket__time">10:00</span><span class="ticket__meta">Confirmada</span></div>
+        <div class="ticket ticket--busy"><span class="ticket__time">11:30</span><span class="ticket__meta">Ocupada</span></div>
+        <div class="ticket"><span class="ticket__time">14:00</span><span class="ticket__meta">Libre</span></div>
+      </div>
+    </aside>
+
+    <main class="auth__main">
+      <a class="brand auth__brand-mobile" href="/"><span class="brand__mark" aria-hidden="true"></span>Qupo</a>
+
+      <div class="auth__content">
+
+        <!-- Formulario -->
+        <div id="reset-panel">
+          <h1>Crea una contraseña nueva</h1>
+          <p class="auth__lead">Úsala para entrar a tu panel desde ahora.</p>
+
+          <p class="alert alert--warn" id="form-error" role="alert" hidden></p>
+
+          <form id="reset-form" novalidate>
+            <div class="field" data-field="password">
+              <label class="field__label" for="password">Contraseña nueva</label>
+              <div class="field__control">
+                <input class="field__input" id="password" name="password" type="password" autocomplete="new-password">
+                <button class="field__toggle" type="button" data-toggle-password="password" aria-controls="password">Mostrar</button>
+              </div>
+              <p class="field__hint">Mínimo 8 caracteres, con letras y números.</p>
+              <p class="field__error"></p>
+            </div>
+
+            <div class="field" data-field="passwordConfirm">
+              <label class="field__label" for="passwordConfirm">Repite tu contraseña nueva</label>
+              <input class="field__input" id="passwordConfirm" name="passwordConfirm" type="password" autocomplete="new-password">
+              <p class="field__error"></p>
+            </div>
+
+            <button class="btn btn--primary btn--block auth__submit" type="submit" id="reset-button">Guardar contraseña</button>
+          </form>
+        </div>
+
+        <!-- Contraseña actualizada -->
+        <div class="auth__done" id="reset-done" hidden>
+          <h1>Contraseña actualizada</h1>
+          <p class="alert alert--ok">Ya puedes entrar con tu contraseña nueva.</p>
+          <a class="btn btn--primary btn--block" href="/profesional/login.html">Iniciar sesión</a>
+        </div>
+
+        <!-- Enlace vencido o ya usado -->
+        <div class="auth__done" id="reset-expired" hidden>
+          <h1>Este enlace ya no es válido</h1>
+          <p class="alert alert--warn">Los enlaces para cambiar la contraseña vencen en una hora y sirven una sola vez.</p>
+          <p>Pide uno nuevo desde "¿Olvidaste tu contraseña?" en el inicio de sesión.</p>
+          <a class="btn btn--primary btn--block" href="/profesional/login.html">Ir al inicio de sesión</a>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="/js/pages/restablecer.js"></script>
+</body>
+</html>

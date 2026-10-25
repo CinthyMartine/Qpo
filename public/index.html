@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qupo · Agenda con abono y recordatorios para quien vende por Instagram</title>
+  <meta name="description" content="Tus clientes reservan solos, pagan un abono y reciben recordatorios por WhatsApp y correo. Tú solo confirmas.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/pages/landing.css">
+</head>
+<body>
+  <header class="site-nav">
+    <div class="container site-nav__inner">
+      <a class="brand" href="/"><span class="brand__mark" aria-hidden="true"></span>Qupo</a>
+      <nav class="site-nav__links" aria-label="Secciones">
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#para-quien">Para quién</a>
+        <a href="#preguntas">Preguntas</a>
+      </nav>
+      <div class="site-nav__actions">
+        <a class="btn btn--sm" href="/profesional/login.html">Iniciar sesión</a>
+        <a class="btn btn--sm btn--primary" href="/profesional/registro.html">Crear cuenta</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- Hero -->
+    <div class="container">
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <p class="eyebrow">Para quienes venden por Instagram y WhatsApp</p>
+          <h1 id="hero-title">Tus clientes reservan solos. <span class="hero__accent">Tú solo confirmas.</span></h1>
+          <p class="hero__lead">Qupo agenda la hora, cobra el abono y recuerda cada cita por WhatsApp y correo. Sigues cotizando por Instagram o WhatsApp como siempre: Qupo se encarga de todo lo que viene después.</p>
+          <div class="hero__actions">
+            <a class="btn btn--primary" href="/profesional/registro.html">Crear mi cuenta</a>
+            <a class="btn" href="#como-funciona">Ver cómo funciona</a>
+          </div>
+          <p class="hero__note">Sin catálogos ni comprobantes de transferencia. Tus clientes no necesitan crear una cuenta.</p>
+        </div>
+
+        <div class="card mock" aria-hidden="true">
+          <p class="mock__pro">Estudio Luna</p>
+          <p class="mock__date">Jueves 5 de noviembre</p>
+          <div class="mock__slots">
+            <div class="ticket"><span class="ticket__time">10:00</span><span class="ticket__meta">Libre</span></div>
+            <div class="ticket ticket--selected"><span class="ticket__time">11:30</span><span class="ticket__meta">Tu hora</span></div>
+            <div class="ticket ticket--busy"><span class="ticket__time">14:00</span><span class="ticket__meta">Ocupada</span></div>
+          </div>
+          <div class="deposit">
+            <span class="deposit__amount">$15.000</span>
+            <span class="deposit__note">Abono para reservar tu hora</span>
+          </div>
+          <button class="btn btn--primary btn--block" type="button" disabled style="opacity: 1; pointer-events: none;">Pagar abono</button>
+          <div class="mock__foot">
+            <span class="badge badge--ok">Confirmada</span>
+            <span>Recordatorio enviado por WhatsApp</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Problema y solución -->
+    <section class="block block--alt" aria-labelledby="problema-title">
+      <div class="container">
+        <div class="block__head">
+          <p class="eyebrow">El problema</p>
+          <h2 id="problema-title">Agendar por mensajes toma demasiados pasos</h2>
+          <p>Mandas horas desde una nota, pides comprobantes, anotas la cita en un calendario y después buscas en el chat qué quería tu cliente.</p>
+        </div>
+
+        <div class="compare">
+          <div class="compare__card">
+            <span class="compare__num">16</span>
+            <p class="compare__label">pasos manuales por cada reserva</p>
+            <ul class="checks checks--bad">
+              <li>Riesgo de ofrecer horas que ya están ocupadas.</li>
+              <li>Información dispersa entre mensajes, fotos y notas.</li>
+              <li>Sin recordatorios, y por eso hay inasistencias.</li>
+              <li>No sabes qué clientes han faltado antes.</li>
+            </ul>
+          </div>
+
+          <div class="compare__card compare__card--qupo">
+            <span class="compare__num">12 de 16</span>
+            <p class="compare__label">pasos los hace Qupo por ti</p>
+            <ul class="checks">
+              <li>El calendario muestra solo las horas libres.</li>
+              <li>El abono queda registrado, sin comprobantes.</li>
+              <li>Recordatorios automáticos con Asistiré, Cancelar y Reagendar.</li>
+              <li>El detalle y las imágenes de referencia quedan en la ficha de la cita.</li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="compare__foot">Los primeros pasos siguen en la conversación, porque el precio de cada trabajo lo acuerdas con tu cliente. Con Qupo solo confirmas la reserva y marcas cómo resultó la cita.</p>
+      </div>
+    </section>
+
+    <!-- Cómo funciona -->
+    <section class="block" id="como-funciona" aria-labelledby="como-title">
+      <div class="container">
+        <div class="block__head">
+          <p class="eyebrow">Cómo funciona</p>
+          <h2 id="como-title">De la conversación a la cita, en cuatro pasos</h2>
+        </div>
+
+        <ol class="steps" role="list">
+          <li class="step">
+            <h3>Acuerdas el trabajo</h3>
+            <p>Cotizas y acuerdan el precio por Instagram o WhatsApp. Luego le envías tu enlace de reservas en un solo mensaje.</p>
+          </li>
+          <li class="step">
+            <h3>Tu cliente elige y paga</h3>
+            <p>Ve tus horas libres, elige una, completa sus datos, acepta tu política y paga el abono.</p>
+          </li>
+          <li class="step">
+            <h3>Confirmas con un clic</h3>
+            <p>Revisas la reserva en tu panel y la confirmas. Si no alcanzas, el abono se devuelve solo.</p>
+          </li>
+          <li class="step">
+            <h3>Qupo hace el seguimiento</h3>
+            <p>Recuerda la cita, deja que tu cliente confirme, cancele o reagende, y le escribe después para que vuelva.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Funcionalidades -->
+    <section class="block block--alt" aria-labelledby="funciones-title">
+      <div class="container">
+        <div class="block__head">
+          <p class="eyebrow">Lo que incluye</p>
+          <h2 id="funciones-title">Pensado para que dejen de faltar</h2>
+        </div>
+
+        <div class="features">
+          <article class="card feature">
+            <div class="feature__mark" aria-hidden="true"></div>
+            <h3>Una hora, una persona</h3>
+            <p>Cuando alguien elige una hora, queda bloqueada mientras paga. Nunca se reserva dos veces.</p>
+          </article>
+          <article class="card feature">
+            <div class="feature__mark" aria-hidden="true"></div>
+            <h3>Abono que asegura la hora</h3>
+            <p>Tú defines el monto y tu cliente no puede cambiarlo. Ve las reglas antes de pagar y las acepta.</p>
+          </article>
+          <article class="card feature">
+            <div class="feature__mark" aria-hidden="true"></div>
+            <h3>Recordatorios con opciones</h3>
+            <p>Por WhatsApp o correo, con enlaces de un solo uso para asistir, cancelar o reagendar sin escribirte.</p>
+          </article>
+          <article class="card feature">
+            <div class="feature__mark" aria-hidden="true"></div>
+            <h3>Seguimiento después de la cita</h3>
+            <p>Un mensaje con tus cuidados, tu enlace de reseña y un acceso para reservar de nuevo. Solo si la cita fue realizada.</p>
+          </article>
+          <article class="card feature">
+            <div class="feature__mark" aria-hidden="true"></div>
+            <h3>Historial de asistencia</h3>
+            <p>En cada reserva ves cuántas citas, inasistencias y cancelaciones ha tenido ese cliente contigo. Es solo informativo.</p>
+          </article>
+          <article class="card feature">
+            <div class="feature__mark" aria-hidden="true"></div>
+            <h3>Resumen de tu mes</h3>
+            <p>Citas realizadas, inasistencias, cancelaciones y abonos cobrados, perdidos y devueltos, en un vistazo.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Para quién -->
+    <section class="block" id="para-quien" aria-labelledby="quien-title">
+      <div class="container">
+        <div class="block__head">
+          <p class="eyebrow">Para quién es</p>
+          <h2 id="quien-title">Para cualquier negocio que cotice por mensajes</h2>
+        </div>
+
+        <ul class="tags" role="list">
+          <li class="tag">Tatuadores</li>
+          <li class="tag">Peluqueras</li>
+          <li class="tag">Barberos</li>
+          <li class="tag">Psicólogos</li>
+          <li class="tag">Veterinarios</li>
+          <li class="tag">Talleres</li>
+        </ul>
+
+        <p class="audience__note">Cada profesional define sus propias reglas de abono y reagendamiento, y el texto guía del formulario. Se adapta a tu rubro con configuración, sin tocar código.</p>
+      </div>
+    </section>
+
+    <!-- Preguntas frecuentes -->
+    <section class="block block--alt" id="preguntas" aria-labelledby="faq-title">
+      <div class="container">
+        <div class="block__head">
+          <p class="eyebrow">Preguntas frecuentes</p>
+          <h2 id="faq-title">Lo que suelen preguntar</h2>
+        </div>
+
+        <div class="faq">
+          <details>
+            <summary>¿Qupo reemplaza a Instagram o WhatsApp?</summary>
+            <p>No, los complementa. Sigues cotizando y acordando el precio ahí, porque cada trabajo vale distinto. Qupo se encarga de agendar, cobrar el abono y recordar.</p>
+          </details>
+          <details>
+            <summary>¿Mis clientes necesitan crear una cuenta?</summary>
+            <p>No. Reservan desde un enlace, con su nombre, WhatsApp y correo, directo desde el celular.</p>
+          </details>
+          <details>
+            <summary>¿Qué pasa si no alcanzo a confirmar una reserva?</summary>
+            <p>Tú eliges tu plazo de confirmación, hasta un máximo de 24 horas. Si no confirmas dentro de ese plazo, el abono se devuelve automáticamente a tu cliente.</p>
+          </details>
+          <details>
+            <summary>¿Y si mi cliente no se presenta?</summary>
+            <p>Marcas la cita como “No asistió”. El abono se pierde según tu política y la inasistencia queda en su historial, que solo tú puedes ver.</p>
+          </details>
+          <details>
+            <summary>¿Guardan los datos de tarjeta?</summary>
+            <p>No. El pago se hace en la pasarela de pago. Qupo guarda solo los datos necesarios para agendar, sin datos de tarjeta ni información sensible.</p>
+          </details>
+          <details>
+            <summary>¿Puedo definir mis propias reglas?</summary>
+            <p>Sí. Defines el monto del abono, su vigencia, cuántas veces se puede reagendar, el plazo de confirmación, la anticipación del recordatorio y el mensaje posterior a la cita.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Llamado final -->
+    <section class="block" aria-labelledby="cta-title">
+      <div class="container">
+        <div class="cta">
+          <h2 id="cta-title">Empieza a recibir reservas con abono</h2>
+          <p>Crea tu cuenta, define tu política y comparte tu enlace con tus clientes.</p>
+          <div class="cta__actions">
+            <a class="btn btn--stub" href="/profesional/registro.html">Crear mi cuenta</a>
+            <a class="btn" href="/profesional/login.html">Ya tengo cuenta</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container landing-footer">
+    <a class="brand" href="/"><span class="brand__mark" aria-hidden="true"></span>Qupo</a>
+    <p>Proyecto de especialidad, AIEP. Versión de demostración: los pagos y el envío por WhatsApp funcionan en modo de pruebas.</p>
+    <nav class="landing-footer__links" aria-label="Pie de página">
+      <a href="/profesional/login.html">Iniciar sesión</a>
+      <a href="/profesional/registro.html">Crear cuenta</a>
+    </nav>
+  </footer>
+</body>
+</html>
