@@ -21,22 +21,21 @@ Muchos emprendedores (tatuadores, peluqueras, barberos, dentistas) cotizan y coo
 - Información dispersa en mensajes.
 - Ausencia de recordatorios, que se traduce en inasistencias.
 - Ninguna forma de saber qué clientes han faltado antes, ni de mantener el contacto después de la cita.
+- Las inasistencias no se registran: ocurren, pero no hay dónde llevar la cuenta.
 
 ### Caso real: proceso actual de una tatuadora (9 pasos manuales)
 
 Este proceso es la línea base contra la que se medirán los resultados (sección 12).
 
-1. *(Pendiente: completar)*
-2. *(Pendiente: completar)*
-3. *(Pendiente: completar)*
-4. *(Pendiente: completar)*
-5. *(Pendiente: completar)*
-6. *(Pendiente: completar)*
-7. *(Pendiente: completar)*
-8. *(Pendiente: completar)*
-9. *(Pendiente: completar)*
-
-Junto con los pasos, registrar cuántas inasistencias tiene hoy la tatuadora por mes, para comparar después.
+1. Se concreta con el cliente el precio final del servicio.
+2. El cliente lo acepta y pregunta por los días disponibles.
+3. Copio y pego el texto escrito en notas del celular donde aparecen los horarios que tengo disponibles.
+4. El cliente elige un día que le acomoda.
+5. Se le pide al cliente un abono para agendar la hora y que envíe el comprobante.
+6. Se le envían dos fotos guardadas en la galería: una con la política del abono y otra con los datos de la cuenta.
+7. Una vez que el cliente envía el comprobante del abono, se anota la cita en Google Calendar y se borra de la app de notas la hora que el cliente eligió.
+8. Un día antes de la cita se le escribe al cliente para confirmar la hora.
+9. Una vez entregado el servicio, se le envía una foto con los cuidados.
 
 ## 3. Usuarios
 
@@ -269,7 +268,7 @@ Reagendar no es un estado propio: la cita mantiene su estado, cambia de fecha y 
 
 - Un sistema funcional, probado con casos reales de una tatuadora.
 - Menos pasos manuales por reserva: se compara el flujo actual de 9 pasos (sección 2) con el nuevo.
-- Menos inasistencias gracias al abono, los recordatorios y la confirmación del cliente, medidas contra la cifra mensual previa.
+- Menos inasistencias gracias al abono, los recordatorios y la confirmación del cliente, medidas con el resumen mensual del panel desde que la tatuadora empiece a usar la app.
 - Mayor fidelización de clientes gracias al mensaje de seguimiento.
 - Mejor información para el profesional, con el historial de asistencia de cada cliente.
 - Una solución para cualquier negocio que trabaje por Instagram o WhatsApp, adaptable con configuración y sin tocar código.
@@ -285,5 +284,4 @@ Reagendar no es un estado propio: la cita mantiene su estado, cambia de fecha y 
 - [ ] Hosting.
 - [ ] Página "Mi cuenta" para editar el nombre del negocio, el rubro y el correo.
 - [ ] Cómo pide el cliente ver o eliminar sus datos personales (hoy la política indica pedírselo al profesional).
-- [ ] Completar los 9 pasos actuales de la tatuadora y su cifra de inasistencias.
 - [ ] Estrategia de pruebas.
