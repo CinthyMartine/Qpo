@@ -6,6 +6,7 @@
 // Para borrar los datos de prueba, escribe en la consola del navegador:
 //   localStorage.removeItem('qupo-mock')
 import { toKey, toChileDate, buildSlots } from './calendar.js';
+import { minLeadHours } from './ui.js';
 const STORAGE_KEY = 'qupo-mock';
 const DELAY_MS = 600; // espera simulada de cada respuesta
 
@@ -541,21 +542,32 @@ function busySlots(professional) {
   return busy;
 }
 
-// Turnos de un mes: solo días abiertos, desde mañana
+// Fecha y hora de un turno ("2026-11-05", "10:00").
+// Simulación: se interpreta en la zona del navegador (Chile).
+function slotDate(date, time) {
+  const [year, month, day] = date.split('-').map(Number);
+  const [hours, minutes] = time.split(':').map(Number);
+  return new Date(year, month - 1, day, hours, minutes);
+}
+
+// Turnos de un mes: solo días abiertos, y solo horas que respetan la anticipación mínima
 function slotsFor(professional, month) {
   const availability = professional.availability;
   if (!availability || !availability.months.includes(month)) return [];
 
+  const earliest = new Date(Date.now() + minLeadHours(professional.policy.confirmHours) * 3600000);
   const todayKey = toKey(toChileDate(new Date()));
   const busy = busySlots(professional);
 
   return availability.days
-    .filter((day) => day.date.startsWith(month) && day.date > todayKey)
+    .filter((day) => day.date.startsWith(month) && day.date >= todayKey)
     .map((day) => ({
       date: day.date,
       slots: buildSlots(day.startTime, day.endTime, availability.slotMinutes)
+        .filter((time) => slotDate(day.date, time) >= earliest)
         .map((time) => ({ time, available: !busy.has(`${day.date} ${time}`) })),
-    }));
+    }))
+    .filter((day) => day.slots.length > 0);
 }
 
 export async function getPublicProfessional(slug) {
@@ -568,6 +580,7 @@ export async function getPublicProfessional(slug) {
     businessName: professional.businessName,
     service: professional.service,
     slotMinutes: professional.availability?.slotMinutes ?? 60,
+    minLeadHours: minLeadHours(policy.confirmHours),
     policy: {
       requiresDeposit: policy.requiresDeposit,
       deposit: policy.deposit,

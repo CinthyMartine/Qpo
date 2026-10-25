@@ -1,7 +1,7 @@
 // Qupo · Política de reserva del profesional
 import { policy as policyApi } from '../api.js';
 import { getSession, setupProfessionalPage } from '../session.js';
-import { formatMoney, policyLines, showFieldErrors, showApiError, setBusy, formatLead, describeReminders } from '../ui.js';
+import { formatMoney, policyLines, showFieldErrors, showApiError, setBusy, formatLead, describeReminders, minLeadHours } from '../ui.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('policy-form');
@@ -184,6 +184,9 @@ function renderPreview() {
     ? 'Antes de pagar, el cliente ve el abono y acepta esta política.'
     : 'El cliente reserva sin pagar y acepta esta política.';
   $('preview-deposit').textContent = policy.deposit ? formatMoney(policy.deposit) : '—';
+    $('lead-hint').textContent = policy.confirmHours
+    ? `Tus clientes podrán reservar horas que empiecen al menos ${formatLead(minLeadHours(policy.confirmHours))} después de reservar, para que alcances a confirmar.`
+    : '';
 
   const items = policyLines(policy).map((text) => {
     const item = document.createElement('li');

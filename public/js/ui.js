@@ -168,3 +168,11 @@ export function setBusy(button, busy, busyText = 'Guardando…') {
   }
   button.disabled = busy;
 }
+
+// Anticipación mínima de reserva: el plazo de confirmación más este margen,
+// para que el profesional siempre alcance a confirmar antes de la cita.
+export const LEAD_MARGIN_HOURS = 2;
+
+export function minLeadHours(confirmHours) {
+  return confirmHours + LEAD_MARGIN_HOURS;
+}

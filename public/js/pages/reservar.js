@@ -1,7 +1,7 @@
 // Qupo · Página pública de reservas
 import { booking } from '../api.js';
 import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey, nowInChile } from '../calendar.js';
-import { formatMoney, normalizeWhatsapp, isEmail, renderSummary, policyLines, showApiError, setBusy } from '../ui.js';
+import { formatMoney, formatLead, normalizeWhatsapp, isEmail, renderSummary, policyLines, showApiError, setBusy } from '../ui.js';
 
 const MAX_MONTHS_AHEAD = 5;                 // el mes actual y los 5 siguientes
 const MAX_REFERENCE_BYTES = 5 * 1024 * 1024;
@@ -340,9 +340,12 @@ async function init() {
 
   document.title = `Reserva con ${professional.businessName} · Qupo`;
   renderProfessional();
-  $('intro-text').textContent = professional.policy.requiresDeposit
+    const leadText = professional.minLeadHours
+    ? ` Se muestran las horas que empiezan al menos ${formatLead(professional.minLeadHours)} después de ahora, para que el profesional alcance a confirmar tu reserva.`
+    : '';
+  $('intro-text').textContent = (professional.policy.requiresDeposit
     ? 'Elige un día y una hora disponibles. Para asegurar tu hora pagas un abono, que define el profesional.'
-    : 'Elige un día y una hora disponibles. Esta reserva no requiere abono.';
+    : 'Elige un día y una hora disponibles. Esta reserva no requiere abono.') + leadText;
   if (professional.policy.formGuide) $('detail').placeholder = professional.policy.formGuide;
 
   loadMonth();
