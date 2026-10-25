@@ -36,7 +36,7 @@ function showSaved(id) {
 }
 
 /* ---------- Datos de la cuenta ---------- */
-function fillAccount({ professional }) {
+function fillAccount({ professional, mercadoPago }) {
   businessForm.elements.businessName.value = professional.businessName;
   businessForm.elements.service.value = professional.service || '';
   $('service-missing').hidden = Boolean(professional.service);
@@ -46,6 +46,27 @@ function fillAccount({ professional }) {
 
   slug = professional.slug;
   $('public-link').textContent = `qupo.cl/${slug}`;
+
+  if (mercadoPago) renderMercadoPago(mercadoPago);
+}
+
+/* ---------- Mercado Pago ---------- */
+function renderMercadoPago({ connected, accountEmail }) {
+  const status = $('mp-status');
+  status.className = connected ? 'badge badge--ok' : 'badge badge--pending';
+  status.textContent = connected ? 'Conectado' : 'No conectado';
+  $('mp-detail').textContent = connected
+    ? (accountEmail ? `Cuenta: ${accountEmail}` : '')
+    : 'Sin una cuenta conectada no puedes cobrar abonos.';
+  $('mp-connect').hidden = connected;
+  $('mp-disconnect').hidden = !connected;
+}
+
+function showMpMessage(text, tone = '') {
+  const box = $('mp-message');
+  box.className = tone ? `alert alert--${tone}` : 'alert';
+  box.textContent = text;
+  box.hidden = false;
 }
 
 /* ---------- Tu negocio ---------- */
@@ -89,6 +110,55 @@ $('copy-link').addEventListener('click', async (event) => {
   }
   setTimeout(() => { button.textContent = 'Copiar enlace'; }, 2000);
 });
+
+// Conectar: la API entrega la dirección de autorización de Mercado Pago y se va ahí.
+// Al terminar, Mercado Pago vuelve al backend, que guarda el token y redirige a
+// cuenta.html?mp=conectado (o cancelado / error).
+$('mp-connect').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  $('mp-message').hidden = true;
+  setBusy(button, true, 'Conectando…');
+  try {
+    const { authUrl } = await account.connectMercadoPago();
+    window.location.href = authUrl;
+  } catch (error) {
+    setBusy(button, false);
+    if (error.code === 'NOT_IMPLEMENTED') {
+      showMpMessage('La conexión con Mercado Pago estará disponible pronto.');
+    } else {
+      showMpMessage(error.message, 'warn');
+    }
+  }
+});
+
+$('mp-disconnect').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  $('mp-message').hidden = true;
+  setBusy(button, true, 'Desconectando…');
+  try {
+    fillAccount(await account.disconnectMercadoPago());
+    showMpMessage('Desconectaste tu cuenta de Mercado Pago. Mientras no conectes otra, no podrás cobrar abonos.');
+  } catch (error) {
+    showMpMessage(error.message, 'warn');
+  } finally {
+    setBusy(button, false);
+  }
+});
+
+// Mensaje al volver de Mercado Pago (?mp=conectado | cancelado | error)
+function showMercadoPagoReturn() {
+  const result = new URLSearchParams(window.location.search).get('mp');
+  const messages = {
+    conectado: ['¡Listo! Tu cuenta de Mercado Pago quedó conectada.', 'ok'],
+    cancelado: ['No se conectó tu cuenta: cancelaste la autorización en Mercado Pago.', ''],
+    error: ['No pudimos conectar tu cuenta de Mercado Pago. Inténtalo de nuevo.', 'warn'],
+  };
+  if (!messages[result]) return;
+
+  showMpMessage(...messages[result]);
+  // Se limpia la dirección para que el mensaje no vuelva a salir al recargar
+  window.history.replaceState(null, '', window.location.pathname);
+}
 
 /* ---------- Correo ---------- */
 emailForm.addEventListener('submit', async (event) => {
@@ -159,4 +229,5 @@ async function init() {
 }
 
 setupProfessionalPage();
+showMercadoPagoReturn();
 init();

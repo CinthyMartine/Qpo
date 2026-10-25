@@ -87,6 +87,25 @@
         </form>
       </section>
 
+            <!-- Mercado Pago -->
+      <section class="card" aria-labelledby="mp-title">
+        <h2 class="section__title" id="mp-title">Mercado Pago</h2>
+        <p class="section__lead">Conecta tu cuenta para cobrar los abonos. El dinero llega directo a tu cuenta de Mercado Pago: Qupo no lo recibe ni cobra comisión.</p>
+
+        <p class="alert" id="mp-message" role="status" hidden></p>
+
+        <div class="account-mp">
+          <span class="badge" id="mp-status">No conectado</span>
+          <span class="field__hint" id="mp-detail"></span>
+        </div>
+
+        <div class="account-mp__actions">
+          <button class="btn btn--primary" type="button" id="mp-connect">Conectar Mercado Pago</button>
+          <button class="btn btn--sm" type="button" id="mp-disconnect" hidden>Desconectar</button>
+        </div>
+        <p class="field__hint">Las devoluciones de abonos salen de tu cuenta de Mercado Pago, así que necesitas saldo disponible para hacerlas.</p>
+      </section>
+      
       <!-- Correo -->
       <section class="card" aria-labelledby="email-title">
         <h2 class="section__title" id="email-title">Correo</h2>

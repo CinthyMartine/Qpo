@@ -36,3 +36,25 @@
   font-weight: var(--weight-bold);
   overflow-wrap: anywhere;
 }
+
+
+/* Mercado Pago */
+.account-mp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.account-mp__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+#mp-message {
+  margin-bottom: var(--space-4);
+}
