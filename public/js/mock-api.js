@@ -236,3 +236,35 @@ export async function deleteFollowupImage() {
   save();
   return null;
 }
+
+/* =========================================================
+   Disponibilidad (docs/api.md, sección 4.2)
+   ========================================================= */
+const SLOT_MINUTES = [30, 45, 60, 90, 120, 180, 240];
+
+export async function getAvailability() {
+  await wait();
+  const professional = currentProfessional();
+  if (!professional.availability) fail(404, 'NOT_FOUND', 'Aún no defines tu disponibilidad.');
+  return professional.availability;
+}
+
+export async function saveAvailability(availability) {
+  await wait();
+  const professional = currentProfessional();
+
+  // El servidor real valida todo; aquí solo lo principal
+  if (!SLOT_MINUTES.includes(availability.slotMinutes)) {
+    fail(400, 'VALIDATION', 'Elige una duración de turno válida.');
+  }
+  if (!availability.months || availability.months.length === 0) {
+    fail(400, 'VALIDATION', 'Abre al menos un mes para recibir reservas.');
+  }
+  if (!availability.days || availability.days.length === 0) {
+    fail(400, 'VALIDATION', 'Abre al menos un día con horario para que tus clientes puedan reservar.');
+  }
+
+  professional.availability = availability;
+  save();
+  return availability;
+}
