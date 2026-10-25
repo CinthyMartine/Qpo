@@ -79,3 +79,30 @@ export function buildSlots(start, end, duration) {
   }
   return slots;
 }
+
+// Convierte un instante (texto ISO en UTC, como lo envía la API) en la fecha y hora "de reloj" de Chile.
+// El resultado funciona con toKey(), formatLong(), getHours()... y siempre muestra la hora chilena,
+// aunque el computador esté configurado en otra zona horaria.
+const CHILE_PARTS = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Santiago',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+  hourCycle: 'h23',
+});
+
+export function toChileDate(value) {
+  const parts = {};
+  CHILE_PARTS.formatToParts(new Date(value)).forEach(({ type, value: part }) => {
+    parts[type] = Number(part);
+  });
+  return new Date(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+}
+
+// Fecha y hora actual en Chile
+export function nowInChile() {
+  return toChileDate(new Date());
+}

@@ -5,7 +5,7 @@
 //
 // Para borrar los datos de prueba, escribe en la consola del navegador:
 //   localStorage.removeItem('qupo-mock')
-
+import { toKey, toChileDate } from './calendar.js';
 const STORAGE_KEY = 'qupo-mock';
 const DELAY_MS = 600; // espera simulada de cada respuesta
 
@@ -267,4 +267,235 @@ export async function saveAvailability(availability) {
   professional.availability = availability;
   save();
   return availability;
+}
+
+/* =========================================================
+   Citas del panel (docs/api.md, secciones 4.4 y 4.5)
+   ========================================================= */
+const OPEN_STATUSES = ['confirmed', 'attended'];
+const HIDDEN_STATUSES = ['pending_payment', 'expired']; // no se muestran en el panel
+const DEMO_DEPOSIT = 15000;
+
+const clone = (value) => JSON.parse(JSON.stringify(value));
+const isPastIso = (iso) => new Date(iso) < new Date();
+const chileMonth = (iso) => toKey(toChileDate(iso)).slice(0, 7);
+
+// Fecha a "days" días de hoy, a la hora "HH:MM", como texto ISO en UTC
+function isoAt(days, time) {
+  const date = new Date();
+  const [hours, minutes] = time.split(':').map(Number);
+  date.setDate(date.getDate() + days);
+  date.setHours(hours, minutes, 0, 0);
+  return date.toISOString();
+}
+
+const isoHoursAgo = (hours) => new Date(Date.now() - hours * 3600000).toISOString();
+
+// Citas de ejemplo de la cuenta demo
+function demoAppointments() {
+  const ANA = { fullName: 'Ana Pérez', whatsapp: '+56912345678', email: 'ana.perez@correo.cl', instagram: '@anaperez', channel: 'whatsapp' };
+  const CAMILA = { fullName: 'Camila Rojas', whatsapp: '+56987654321', email: 'camila.rojas@correo.cl', instagram: '', channel: 'whatsapp' };
+  const DIEGO = { fullName: 'Diego Soto', whatsapp: '+56955512345', email: 'diego.soto@correo.cl', instagram: '@diegosoto', channel: 'email' };
+  const VALENTINA = { fullName: 'Valentina Muñoz', whatsapp: '+56944433221', email: 'vale.munoz@correo.cl', instagram: '@valemunoz', channel: 'whatsapp' };
+  const JOAQUIN = { fullName: 'Joaquín Díaz', whatsapp: '+56933322110', email: 'joaquin.diaz@correo.cl', instagram: '', channel: 'whatsapp' };
+  const SOFIA = { fullName: 'Sofía Núñez', whatsapp: '+56922211009', email: 'sofia.nunez@correo.cl', instagram: '@sofinunez', channel: 'email' };
+  const MATIAS = { fullName: 'Matías Vega', whatsapp: '+56911100998', email: 'matias.vega@correo.cl', instagram: '', channel: 'whatsapp' };
+  const ISIDORA = { fullName: 'Isidora Paz', whatsapp: '+56900099887', email: 'isidora.paz@correo.cl', instagram: '@isipaz', channel: 'whatsapp' };
+  const TOMAS = { fullName: 'Tomás Fuentes', whatsapp: '+56999988776', email: 'tomas.fuentes@correo.cl', instagram: '', channel: 'email' };
+  const FERNANDA = { fullName: 'Fernanda Lagos', whatsapp: '+56988877665', email: 'fer.lagos@correo.cl', instagram: '@ferlagos', channel: 'whatsapp' };
+  const PABLO = { fullName: 'Pablo Araya', whatsapp: '+56977766554', email: 'pablo.araya@correo.cl', instagram: '', channel: 'whatsapp' };
+  const RENATA = { fullName: 'Renata Silva', whatsapp: '+56966655443', email: 'renata.silva@correo.cl', instagram: '@renatasilva', channel: 'whatsapp' };
+
+  let id = 0;
+  function make(days, time, status, customer, detail, depositStatus, extra = {}) {
+    id += 1;
+    const paidAt = extra.paidAt ?? isoHoursAgo(3);
+    return {
+      id,
+      start: isoAt(days, time),
+      status,
+      customer,
+      detail,
+      referenceUrl: null,
+      paidAt,
+      confirmDeadline: new Date(new Date(paidAt).getTime() + 24 * 3600000).toISOString(),
+      reschedulesUsed: 0,
+      reschedulesLeft: 1,
+      deposit: { amount: DEMO_DEPOSIT, status: depositStatus, refundedAt: null, refundReason: '' },
+      ...extra,
+    };
+  }
+
+  const REFERENCE = 'https://placehold.co/600x400?text=Imagen+de+referencia';
+
+  return [
+    make(-40, '11:30', 'done', ANA, 'Tatuaje pequeño de luna en la muñeca.', 'used'),
+    make(-20, '15:30', 'no_show', ANA, 'Retoque de la luna.', 'lost'),
+    make(-10, '10:00', 'cancelled_client', ANA, 'Sesión de color en el antebrazo.', 'lost'),
+    make(2, '11:30', 'awaiting', ANA, 'Tatuaje de mariposa en color negro, en el antebrazo, de 5 centímetros. Adjunto imagen de referencia.', 'active', { referenceUrl: REFERENCE, paidAt: isoHoursAgo(2) }),
+    make(1, '15:30', 'awaiting', CAMILA, 'Frase pequeña en la costilla, letra cursiva: "ahora o nunca".', 'active', { paidAt: isoHoursAgo(20) }),
+    make(4, '14:00', 'confirmed', DIEGO, 'Cover de un tatuaje antiguo en el hombro, estilo tradicional.', 'active', { referenceUrl: REFERENCE }),
+    make(-60, '14:00', 'done', DIEGO, 'Primer tatuaje: ancla en el tobillo.', 'used'),
+    make(-30, '14:00', 'done', DIEGO, 'Retoque del ancla.', 'used'),
+    make(-1, '17:00', 'confirmed', VALENTINA, 'Línea fina de flores en el costado.', 'active'),
+    make(-50, '12:00', 'done', VALENTINA, 'Pequeña estrella detrás de la oreja.', 'used'),
+    make(1, '10:00', 'attended', JOAQUIN, 'Tatuaje de brújula en el pecho, de 8 centímetros.', 'active'),
+    make(-3, '11:30', 'confirmed', SOFIA, 'Letras pequeñas en el dedo.', 'active'),
+    make(-5, '10:00', 'done', MATIAS, 'Geométrico en el antebrazo.', 'used'),
+    make(-7, '14:00', 'no_show', ISIDORA, 'Tatuaje de gato en la pierna.', 'lost'),
+    make(-2, '15:30', 'cancelled_client', TOMAS, 'Dragón pequeño en el hombro.', 'lost'),
+    make(-9, '17:00', 'cancelled_pro', FERNANDA, 'Tatuaje de ola en la muñeca.', 'refunded', {
+      deposit: { amount: DEMO_DEPOSIT, status: 'refunded', refundedAt: isoAt(-9, '12:00'), refundReason: 'Imprevisto del estudio.' },
+    }),
+    make(6, '11:30', 'confirmed', PABLO, 'Sol minimalista en el codo.', 'active', { reschedulesUsed: 1, reschedulesLeft: 0 }),
+    make(-12, '10:00', 'done', RENATA, 'Rama de olivo en el antebrazo.', 'used'),
+  ];
+}
+
+// Citas del profesional. La cuenta demo parte con citas de ejemplo; las cuentas nuevas, vacías.
+function appointmentsOf(professional) {
+  if (!professional.appointments) {
+    professional.appointments = professional.id === 1 ? demoAppointments() : [];
+    save();
+  }
+  return professional.appointments;
+}
+
+// Agrega el historial del cliente con este profesional (se cuenta por WhatsApp)
+function withHistory(list, appointment) {
+  const own = list.filter((item) =>
+    item.customer.whatsapp === appointment.customer.whatsapp && !HIDDEN_STATUSES.includes(item.status));
+  return {
+    ...appointment,
+    history: {
+      total: own.length,
+      noShows: own.filter((item) => item.status === 'no_show').length,
+      cancellations: own.filter((item) => item.status === 'cancelled_client').length,
+    },
+  };
+}
+
+export async function listAppointments({ month, filter } = {}) {
+  await wait();
+  const list = appointmentsOf(currentProfessional()).filter((item) => !HIDDEN_STATUSES.includes(item.status));
+
+  const result = filter === 'pending'
+    ? list.filter((item) => item.status === 'awaiting' || (OPEN_STATUSES.includes(item.status) && isPastIso(item.start)))
+    : list.filter((item) => chileMonth(item.start) === month);
+
+  return { appointments: clone(result.map((item) => withHistory(list, item))) };
+}
+
+export async function appointmentsSummary(month) {
+  await wait();
+  const list = appointmentsOf(currentProfessional())
+    .filter((item) => !HIDDEN_STATUSES.includes(item.status) && chileMonth(item.start) === month);
+
+  const count = (...statuses) => list.filter((item) => statuses.includes(item.status)).length;
+  const withDeposit = list.filter((item) => item.deposit);
+  const sum = (items) => items.reduce((total, item) => total + item.deposit.amount, 0);
+
+  return {
+    month,
+    done: count('done'),
+    noShow: count('no_show'),
+    cancelled: count('cancelled_client', 'cancelled_pro'),
+    rejected: count('rejected'),
+    depositsCollected: sum(withDeposit),
+    depositsLost: sum(withDeposit.filter((item) => item.deposit.status === 'lost')),
+    depositsRefunded: sum(withDeposit.filter((item) => item.deposit.status === 'refunded')),
+  };
+}
+
+/* ---------- Acciones sobre una cita ---------- */
+function findOwnAppointment(id) {
+  const list = appointmentsOf(currentProfessional());
+  const appointment = list.find((item) => item.id === Number(id));
+  if (!appointment) fail(404, 'NOT_FOUND', 'No encontramos esa cita.');
+  return { list, appointment };
+}
+
+function requireState(appointment, allowed) {
+  if (!allowed.includes(appointment.status)) {
+    fail(409, 'INVALID_STATE', 'Esta cita ya cambió de estado. Recarga la página.');
+  }
+}
+
+function requireReason(reason) {
+  if (!reason || reason.trim().length < 3) {
+    fail(400, 'VALIDATION', 'Escribe el motivo.', { reason: 'Escribe el motivo.' });
+  }
+}
+
+function refundDeposit(appointment, reason) {
+  if (!appointment.deposit) return;
+  appointment.deposit.status = 'refunded';
+  appointment.deposit.refundedAt = new Date().toISOString();
+  appointment.deposit.refundReason = reason.trim();
+}
+
+function respond(list, appointment) {
+  save();
+  return { appointment: clone(withHistory(list, appointment)) };
+}
+
+export async function confirmAppointment(id) {
+  await wait();
+  const { list, appointment } = findOwnAppointment(id);
+  requireState(appointment, ['awaiting']);
+  appointment.status = 'confirmed';
+  return respond(list, appointment);
+}
+
+export async function rejectAppointment(id, reason) {
+  await wait();
+  requireReason(reason);
+  const { list, appointment } = findOwnAppointment(id);
+  requireState(appointment, ['awaiting']);
+  appointment.status = 'rejected';
+  refundDeposit(appointment, reason);
+  return respond(list, appointment);
+}
+
+export async function cancelAppointment(id, reason) {
+  await wait();
+  requireReason(reason);
+  const { list, appointment } = findOwnAppointment(id);
+  requireState(appointment, OPEN_STATUSES);
+  if (isPastIso(appointment.start)) {
+    fail(409, 'INVALID_STATE', 'Esta cita ya pasó: márcala como realizada o como no asistió.');
+  }
+  appointment.status = 'cancelled_pro';
+  refundDeposit(appointment, reason);
+  return respond(list, appointment);
+}
+
+export async function completeAppointment(id) {
+  await wait();
+  const { list, appointment } = findOwnAppointment(id);
+  requireState(appointment, OPEN_STATUSES);
+  if (!isPastIso(appointment.start)) fail(409, 'INVALID_STATE', 'Solo puedes cerrar una cita después de su hora.');
+  appointment.status = 'done';
+  if (appointment.deposit) appointment.deposit.status = 'used';
+  return respond(list, appointment);
+}
+
+export async function noShowAppointment(id) {
+  await wait();
+  const { list, appointment } = findOwnAppointment(id);
+  requireState(appointment, OPEN_STATUSES);
+  if (!isPastIso(appointment.start)) fail(409, 'INVALID_STATE', 'Solo puedes cerrar una cita después de su hora.');
+  appointment.status = 'no_show';
+  if (appointment.deposit) appointment.deposit.status = 'lost';
+  return respond(list, appointment);
+}
+
+export async function refundAppointment(id, reason) {
+  await wait();
+  requireReason(reason);
+  const { list, appointment } = findOwnAppointment(id);
+  requireState(appointment, ['no_show', 'cancelled_client']);
+  if (appointment.deposit?.status !== 'lost') fail(409, 'INVALID_STATE', 'Este abono no se puede devolver.');
+  refundDeposit(appointment, reason);
+  return respond(list, appointment);
 }
