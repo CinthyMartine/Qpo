@@ -1,0 +1,151 @@
+# Qupo · Modelo de la base de datos
+
+Base de datos: **PostgreSQL 14 o superior**. El esquema está en [`db/schema.sql`](../db/schema.sql) y los datos de prueba en [`db/seed.sql`](../db/seed.sql).
+
+## Diagrama
+
+```mermaid
+erDiagram
+  professionals ||--o| policies : "tiene"
+  professionals ||--o| availability_settings : "tiene"
+  professionals ||--o{ weekly_template : "horario base"
+  professionals ||--o{ availability_months : "abre"
+  professionals ||--o{ availability_days : "atiende"
+  professionals ||--o| mercadopago_accounts : "conecta"
+  professionals ||--o{ password_resets : "pide"
+  professionals ||--o{ slot_holds : "bloqueos"
+  professionals ||--o{ appointments : "recibe"
+  appointments ||--o| deposits : "abono"
+  appointments ||--o{ appointment_links : "enlaces"
+  appointments ||--o{ notifications : "avisos"
+  appointments ||--o{ scheduled_jobs : "tareas"
+
+  professionals {
+    int id PK
+    varchar business_name
+    varchar service
+    varchar email UK
+    text password_hash
+    varchar slug UK
+  }
+  policies {
+    int professional_id PK,FK
+    bool requires_deposit
+    int deposit_amount
+    smallint reschedules
+    smallint reschedule_days
+    smallint cancel_limit_hours
+    smallint confirm_hours
+    smallint_array reminders
+    varchar address
+  }
+  availability_months {
+    int professional_id PK,FK
+    date month PK
+    varchar kind "open | reschedule_only"
+  }
+  availability_days {
+    int professional_id PK,FK
+    date date PK
+    time start_time
+    time end_time
+  }
+  appointments {
+    int id PK
+    varchar reference UK
+    int professional_id FK
+    timestamptz starts_at
+    timestamptz ends_at
+    varchar status
+    varchar customer_rut
+    varchar customer_whatsapp
+    jsonb policy_snapshot
+  }
+  deposits {
+    int appointment_id PK,FK
+    int amount
+    varchar status
+    varchar payment_status
+    bigint mp_payment_id UK
+  }
+  appointment_links {
+    int id PK
+    int appointment_id FK
+    text token_hash UK
+    timestamptz expires_at
+    timestamptz used_at
+  }
+  notifications {
+    int id PK
+    int appointment_id FK
+    varchar type
+    varchar channel
+    varchar status
+  }
+  scheduled_jobs {
+    int id PK
+    varchar type
+    int appointment_id FK
+    timestamptz run_at
+    varchar status
+  }
+```
+
+## Tablas
+
+| Grupo | Tabla | Qué guarda |
+|---|---|---|
+| Profesional | `professionals` | Cuenta: nombre del negocio, rubro, correo, contraseña (bcrypt) y enlace (`slug`). |
+| | `password_resets` | Enlaces para crear una contraseña nueva (hash del token, vence en 1 hora). |
+| | `mercadopago_accounts` | Cuenta de Mercado Pago conectada por OAuth, con los tokens cifrados. |
+| Política | `policies` | Una por profesional: abono, plazos, límites, recordatorios, dirección y seguimiento. |
+| Disponibilidad | `availability_settings` | Duración única del turno. |
+| | `weekly_template` | Horario base por día de la semana (1 = lunes … 7 = domingo). |
+| | `availability_months` | Meses configurados: `open` (público) o `reschedule_only` (solo reagendar). |
+| | `availability_days` | Días abiertos con su horario. Los turnos no se guardan: se calculan. |
+| Reservas | `slot_holds` | Bloqueos de 10 minutos mientras el cliente reserva. |
+| | `appointments` | Citas, con los datos del cliente y una copia de la política vigente al reservar. |
+| Abonos | `deposits` | Abono de la cita y su pago en Mercado Pago (solo citas con abono). |
+| Avisos | `appointment_links` | Enlaces únicos de `cita.html` (hash del token). |
+| | `notifications` | Registro de cada correo o WhatsApp enviado. |
+| | `scheduled_jobs` | Tareas programadas: recordatorios, vencimientos, seguimiento, etc. |
+
+## Reglas que cumple la propia base de datos
+
+- **Sin citas superpuestas:** la restricción `appointments_no_overlap` impide dos citas activas que se crucen para el mismo profesional, aunque dos personas reserven en el mismo instante. Las citas canceladas, rechazadas o expiradas no ocupan la hora.
+- **Correo único sin importar mayúsculas** y **enlace (`slug`) único**.
+- **Política válida:** con abono, el monto es obligatorio; con reagendamientos, el plazo es obligatorio; de 1 a 3 recordatorios de la lista permitida; con seguimiento, texto y plazo obligatorios.
+- **Un mes no puede ser abierto y solo para reagendar a la vez** (clave primaria de `availability_months`).
+- **RUT y WhatsApp normalizados:** `12345678-5` y `+56912345678`.
+- **Un pago de Mercado Pago se procesa una sola vez** (`mp_payment_id` único).
+- **Una tarea programada no se duplica** (`UNIQUE (type, appointment_id, run_at)`).
+
+## Decisiones
+
+- **Nombres en inglés y `snake_case`.** La API los convierte a `camelCase` (`business_name` → `businessName`).
+- **Instantes en `TIMESTAMPTZ`** (se guardan en UTC). **Horarios de disponibilidad en `DATE` + `TIME`**, en hora "de reloj" de Chile.
+- **El cliente no tiene tabla propia:** sus datos van en la cita, y el historial se cuenta agrupando por RUT o, sin RUT, por WhatsApp:
+
+  ```sql
+  SELECT count(*)                                                        AS total,
+         count(*) FILTER (WHERE status = 'no_show')                      AS no_shows,
+         count(*) FILTER (WHERE status = 'cancelled_client' AND late_cancellation) AS late_cancellations
+  FROM appointments
+  WHERE professional_id = $1
+    AND coalesce(customer_rut, customer_whatsapp) = $2
+    AND status NOT IN ('pending_payment', 'expired');
+  ```
+
+- **Los tokens nunca se guardan tal cual**, solo su hash SHA-256 (enlaces) o bcrypt (contraseñas).
+- **Eliminar datos personales (Ley 21.719):** se borran nombre, RUT, WhatsApp, correo e imagen de la cita y se marca `personal_data_erased`; la cita se conserva para el historial del profesional.
+
+## Datos de prueba (`seed.sql`)
+
+| Qué | Valor |
+|---|---|
+| Cuenta | `demo@qupo.cl` / `demo1234` · enlace `estudio-ejemplo` |
+| Meses | El actual y el siguiente abiertos; el subsiguiente, solo para reagendar |
+| Citas | 10, de todos los estados. Ana (RUT `11111111-1`) tiene historial con inasistencia y cancelación tardía |
+| Enlaces de cliente | `cita.html?t=demo-diego`, `demo-joaquin`, `demo-pablo` |
+
+Las fechas se calculan desde el día en que se ejecuta, así que los datos nunca quedan "en el pasado".
