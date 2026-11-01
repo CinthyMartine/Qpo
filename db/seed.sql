@@ -169,7 +169,29 @@ JOIN (VALUES ('QP-DEMO-0006', 'demo-diego'),
              ('QP-DEMO-0010', 'demo-pablo')) AS l(reference, token)
   ON l.reference = a.reference;
 
-
+/* ---------- Avisos de ejemplo (se ven en /dev/notificaciones.html) ---------- */
+INSERT INTO notifications (professional_id, appointment_id, type, channel, recipient, subject, body, links, status, sent_at, created_at)
+SELECT a.professional_id, a.id, n.type, n.channel, n.recipient, n.subject, n.body, n.links::jsonb,
+       'simulated', now() - n.ago, now() - n.ago
+FROM appointments a
+JOIN (VALUES
+  ('QP-DEMO-0006', 'confirmation', 'email', 'diego.soto@correo.cl',
+   'Tu cita en Estudio de ejemplo está confirmada',
+   E'Hola Diego:\n\nTu cita quedó confirmada. Te esperamos en Av. Providencia 1234, oficina 5, Santiago.\nToca el timbre 5. Llega 10 minutos antes.\n\nCódigo de reserva: QP-DEMO-0006',
+   '[{"label": "Ver mi cita", "url": "/cita.html?t=demo-diego"}]', INTERVAL '3 days'),
+  ('QP-DEMO-0004', 'new_booking', 'email', 'demo@qupo.cl',
+   'Nueva reserva: Ana Pérez',
+   E'Ana Pérez reservó una hora y pagó el abono de $15.000.\nTienes 24 horas para confirmarla o rechazarla.',
+   '[{"label": "Ir al panel", "url": "/profesional/panel.html"}]', INTERVAL '2 hours'),
+  ('QP-DEMO-0008', 'reminder', 'whatsapp', '+56933322110', NULL,
+   E'Hola Joaquín 👋 Te recordamos tu cita de mañana en Estudio de ejemplo.\nAv. Providencia 1234, oficina 5, Santiago.',
+   '[{"label": "Asistiré", "url": "/cita.html?t=demo-joaquin"}]', INTERVAL '1 hour'),
+  ('QP-DEMO-0010', 'reschedule', 'whatsapp', '+56977766554', NULL,
+   E'Hola Pablo, tu cita en Estudio de ejemplo se reagendó. Ya no te quedan reagendamientos disponibles.',
+   '[{"label": "Ver mi cita", "url": "/cita.html?t=demo-pablo"}]', INTERVAL '4 days')
+) AS n(reference, type, channel, recipient, subject, body, links, ago)
+  ON n.reference = a.reference;
+  
 /* ---------- Recordatorios programados de las citas futuras ---------- */
 INSERT INTO scheduled_jobs (type, appointment_id, professional_id, run_at, payload)
 SELECT 'reminder', a.id, a.professional_id, a.starts_at - make_interval(hours => r.h), jsonb_build_object('hoursBefore', r.h)

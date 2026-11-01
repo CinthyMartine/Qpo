@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulador de notificaciones · Qupo</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/dev/notificaciones.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="container app-header__inner">
+      <a class="brand" href="/"><span class="brand__mark" aria-hidden="true"></span>Qupo</a>
+      <span class="badge badge--pending">Solo desarrollo</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <h1>Simulador de notificaciones</h1>
+      <p class="page-head__lead">Los correos y mensajes de WhatsApp que Qupo habría enviado, agrupados por cita.</p>
+    </div>
+
+    <section class="card sim-toolbar" aria-label="Filtros">
+      <label class="field">
+        <span class="field__label">Cita</span>
+        <select class="field__input" id="filter-appointment"></select>
+      </label>
+      <label class="field">
+        <span class="field__label">Tipo de aviso</span>
+        <select class="field__input" id="filter-type"></select>
+      </label>
+      <label class="field">
+        <span class="field__label">Canal</span>
+        <select class="field__input" id="filter-channel">
+          <option value="">Todos</option>
+          <option value="email">Correo</option>
+          <option value="whatsapp">WhatsApp</option>
+        </select>
+      </label>
+      <div class="sim-toolbar__actions">
+        <label class="sim-auto"><input type="checkbox" id="auto-refresh" checked> Actualizar cada 5 s</label>
+        <button class="btn btn--sm" type="button" id="refresh-button">Actualizar</button>
+        <button class="btn btn--sm" type="button" id="test-button">Mensaje de prueba</button>
+        <button class="btn btn--sm btn--danger" type="button" id="clear-button">Borrar todo</button>
+      </div>
+    </section>
+
+    <p class="alert alert--warn" id="page-error" role="alert" hidden></p>
+    <p class="sim-count" id="count" aria-live="polite"></p>
+    <div id="groups"></div>
+  </main>
+
+  <script src="/dev/notificaciones.js"></script>
+</body>
+</html>
