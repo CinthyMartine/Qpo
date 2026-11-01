@@ -23,7 +23,7 @@ SET client_min_messages = warning;
 
 DROP TABLE IF EXISTS scheduled_jobs, notifications, appointment_links, deposits,
   appointments, slot_holds, availability_days, availability_months, weekly_template,
-  availability_settings, policies, mercadopago_accounts, password_resets,
+  availability_settings, policies, mercadopago_accounts, password_resets, sessions,
   professionals CASCADE;
 
 -- Permite combinar "=" con rangos de tiempo en la restricción que impide
@@ -70,6 +70,15 @@ CREATE TABLE password_resets (
   used_at          TIMESTAMPTZ,
   created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Sesiones iniciadas (las usa express-session a través de db/session-store.js)
+CREATE TABLE sessions (
+  sid         VARCHAR(255) PRIMARY KEY,               -- id de la sesión (va firmado en la cookie)
+  sess        JSONB        NOT NULL,                  -- datos de la sesión, ej. { "professionalId": 1 }
+  expires_at  TIMESTAMPTZ  NOT NULL
+);
+
+CREATE INDEX sessions_expires_idx ON sessions (expires_at);
 
 -- Cuenta de Mercado Pago conectada por OAuth (una por profesional).
 -- Los tokens se guardan CIFRADOS por la aplicación y nunca se envían al frontend.

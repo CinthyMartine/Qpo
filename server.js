@@ -1,14 +1,21 @@
 require('dotenv').config({ quiet: true });
 const express = require('express');
+const session = require('express-session');
 const path = require('path');
 const db = require('./db/pool');
+const PgSessionStore = require('./db/session-store');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 const healthRoutes = require('./routes/health');
 const devRoutes = require('./routes/dev');
+const authRoutes = require('./routes/auth');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+
+if (!process.env.SESSION_SECRET) {
+  throw new Error('Falta SESSION_SECRET en el archivo .env (ver .env.example).');
+}
 
 app.disable('x-powered-by'); // no anunciar que el servidor usa Express
 
@@ -16,8 +23,26 @@ app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+/* ---------- Sesiones (después de los archivos estáticos: las imágenes y el CSS no las necesitan) ---------- */
+if (IS_PRODUCTION) app.set('trust proxy', 1); // detrás de un proxy con HTTPS
+app.use(session({
+  name: 'qupo.sid',
+  secret: process.env.SESSION_SECRET,
+  store: new PgSessionStore(),
+  resave: false,               // no guardar si la sesión no cambió
+  saveUninitialized: false,    // no crear sesiones vacías (solo al iniciar sesión)
+  rolling: true,               // cada visita renueva el vencimiento
+  cookie: {
+    httpOnly: true,            // el JavaScript del navegador no puede leerla
+    sameSite: 'lax',           // no se envía en formularios de otros sitios
+    secure: IS_PRODUCTION,     // en producción, solo por HTTPS
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 días
+  },
+}));
+
 /* ---------- Rutas de la API ---------- */
 app.use('/api', healthRoutes);
+app.use('/api/auth', authRoutes);
 
 // Aquí se irán sumando: auth, policy, availability, appointments, public…
 
