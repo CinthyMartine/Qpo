@@ -8,6 +8,7 @@ const { notFound, errorHandler } = require('./middleware/errorHandler');
 const healthRoutes = require('./routes/health');
 const devRoutes = require('./routes/dev');
 const authRoutes = require('./routes/auth');
+const accountRoutes = require('./routes/account');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -43,6 +44,7 @@ app.use(session({
 /* ---------- Rutas de la API ---------- */
 app.use('/api', healthRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/account', accountRoutes);
 
 // Aquí se irán sumando: auth, policy, availability, appointments, public…
 
