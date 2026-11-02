@@ -7,6 +7,7 @@ const rateLimit = require('../middleware/rateLimit');
 const notifications = require('../services/notifications');
 const { HttpError } = require('../utils/http-error');
 const { createToken, hashToken } = require('../utils/tokens');
+const { toPublic } = require('../utils/professional');
 const { text, isEmail, isValidPassword, isValidSlug, isReservedSlug, check } = require('../middleware/validate');
 
 const router = express.Router();
@@ -42,11 +43,6 @@ const resetLimiter = rateLimit({
   max: 10,
   message: 'Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.',
 });
-
-// Lo que la API muestra del profesional (nunca el hash de la contraseña)
-function toPublic(row) {
-  return { id: row.id, businessName: row.business_name, service: row.service, email: row.email, slug: row.slug };
-}
 
 // Inicia la sesión. regenerate() crea un id de sesión nuevo al iniciar sesión,
 // así nadie puede reutilizar un id que conocía de antes (fijación de sesión).
