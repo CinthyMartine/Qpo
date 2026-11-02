@@ -4,6 +4,7 @@ const express = require('express');
 const db = require('../db/pool');
 const notifications = require('../services/notifications');
 const payments = require('../services/payments');
+const scheduler = require('../services/scheduler');
 const { toCamel } = require('../utils/case');
 const { HttpError } = require('../utils/http-error');
 
@@ -53,6 +54,11 @@ router.delete('/notifications', async (req, res) => {
 router.post('/payments/:reference', async (req, res) => {
   const result = await payments.applyPaymentResult(String(req.params.reference).toUpperCase(), req.body?.result);
   res.json({ ok: true, ...result });
+});
+
+// POST /api/dev/run-tasks → ejecuta ahora las tareas automáticas (sin esperar el minuto)
+router.post('/run-tasks', async (req, res) => {
+  res.json({ ok: true, done: await scheduler.runAll() });
 });
 
 module.exports = router;

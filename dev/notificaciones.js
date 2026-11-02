@@ -26,6 +26,7 @@ const els = {
   auto: document.getElementById('auto-refresh'),
   refresh: document.getElementById('refresh-button'),
   test: document.getElementById('test-button'),
+  tasks: document.getElementById('tasks-button'),
   clear: document.getElementById('clear-button'),
   error: document.getElementById('page-error'),
   count: document.getElementById('count'),
@@ -205,6 +206,23 @@ els.test.addEventListener('click', async () => {
     await load();
   } catch (error) {
     showError(error.message);
+  }
+});
+
+// Ejecuta ahora los recordatorios, seguimientos, vencimientos, etc. (sin esperar el minuto)
+els.tasks.addEventListener('click', async () => {
+  els.tasks.disabled = true;
+  try {
+    const { done } = await api('POST', '/run-tasks');
+    const sent = done.sendReminders + done.sendFollowups + done.sendCloseReminders + done.rejectUnconfirmed;
+       showError('');
+    if (sent > 0) await load();
+    els.count.textContent = `Tareas ejecutadas: ${done.sendReminders} recordatorio(s), ${done.sendFollowups} seguimiento(s), `
+      + `${done.sendCloseReminders} aviso(s) de cierre y ${done.rejectUnconfirmed} reserva(s) vencida(s).`;
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    els.tasks.disabled = false;
   }
 });
 
