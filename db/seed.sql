@@ -191,7 +191,14 @@ JOIN (VALUES
    '[{"label": "Ver mi cita", "url": "/cita.html?t=demo-pablo"}]', INTERVAL '4 days')
 ) AS n(reference, type, channel, recipient, subject, body, links, ago)
   ON n.reference = a.reference;
-  
+
+ /* ---------- Mercado Pago conectado (simulado) ---------- */
+-- La política del demo exige abono, y sin Mercado Pago no se pueden recibir reservas con abono
+INSERT INTO mercadopago_accounts
+  (professional_id, mp_user_id, account_email, access_token_encrypted, refresh_token_encrypted, token_expires_at)
+SELECT id, 0, 'demo@qupo.cl', 'simulado', 'simulado', now() + INTERVAL '180 days'
+FROM professionals WHERE slug = 'estudio-ejemplo';
+
 /* ---------- Recordatorios programados de las citas futuras ---------- */
 INSERT INTO scheduled_jobs (type, appointment_id, professional_id, run_at, payload)
 SELECT 'reminder', a.id, a.professional_id, a.starts_at - make_interval(hours => r.h), jsonb_build_object('hoursBefore', r.h)

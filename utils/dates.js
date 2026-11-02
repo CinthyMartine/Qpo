@@ -20,4 +20,12 @@ function addMonths(month, count) {
   return date.toISOString().slice(0, 7);
 }
 
-module.exports = { TIME_ZONE, chileToday, chileCurrentMonth, addMonths };
+// Fecha y hora para los mensajes, en formato de 24 horas: "jueves, 5 de noviembre de 2026, 11:30"
+function formatChile(date) {
+  return new Intl.DateTimeFormat('es-CL', {
+    timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(date));
+}
+
+module.exports = { TIME_ZONE, chileToday, chileCurrentMonth, addMonths, formatChile };

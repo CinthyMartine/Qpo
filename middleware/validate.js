@@ -72,6 +72,32 @@ function isHttpsUrl(value) {
   }
 }
 
+// RUT chileno: acepta "12.345.678-5", "12345678-5" o "123456785" y devuelve "12345678-5".
+// Revisa el dígito verificador (módulo 11). Si no es válido, devuelve null.
+function normalizeRut(value) {
+  const clean = String(value || '').replace(/[^0-9kK]/g, '').toUpperCase();
+  const body = clean.slice(0, -1);
+  const digit = clean.slice(-1);
+  if (!/^\d{7,8}$/.test(body)) return null;
+
+  let sum = 0;
+  let factor = 2;
+  for (let i = body.length - 1; i >= 0; i -= 1) {
+    sum += Number(body[i]) * factor;
+    factor = factor === 7 ? 2 : factor + 1;
+  }
+  const rest = 11 - (sum % 11);
+  const expected = rest === 11 ? '0' : rest === 10 ? 'K' : String(rest);
+  return digit === expected ? `${body}-${digit}` : null;
+}
+
+// WhatsApp chileno: acepta "9 1234 5678", "+56 9 1234 5678"... y devuelve "+56912345678", o null
+function normalizeWhatsapp(value) {
+  const digits = String(value || '').replace(/\D/g, '');
+  const local = digits.startsWith('56') ? digits.slice(2) : digits;
+  return /^9\d{8}$/.test(local) ? `+56${local}` : null;
+}
+
 // Si hay errores, corta la petición con 400 VALIDATION y un mensaje por campo
 function check(fields) {
   if (Object.keys(fields).length > 0) {
@@ -81,5 +107,5 @@ function check(fields) {
 
 module.exports = {
   text, isEmail, isValidPassword, isValidSlug, isReservedSlug,
-  isOneOf, isTime, toMinutes, isDate, isMonth, isHttpsUrl, check,
+  isOneOf, isTime, toMinutes, isDate, isMonth, isHttpsUrl, normalizeRut, normalizeWhatsapp, check,
 };

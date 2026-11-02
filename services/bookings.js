@@ -1,5 +1,7 @@
 // Qupo · Reglas de las reservas (las usan las rutas públicas y, en el paso 18, los enlaces del cliente)
 const db = require('../db/pool');
+const notifications = require('./notifications');
+const messages = require('./messages');
 const { HttpError } = require('../utils/http-error');
 
 const HOLD_MINUTES = 10;         // bloqueo mientras el cliente completa sus datos
@@ -110,7 +112,48 @@ function groupByDay(rows) {
   return days;
 }
 
+// Datos de una cita para armar sus avisos (cita + profesional + abono)
+async function loadForMessages(appointmentId, client = db) {
+  const { rows } = await client.query(
+    `SELECT a.*, p.business_name, p.email AS professional_email, p.slug,
+            (a.policy_snapshot ->> 'confirmHours')::int AS confirm_hours,
+            d.amount AS deposit_amount
+     FROM appointments a
+     JOIN professionals p ON p.id = a.professional_id
+     LEFT JOIN deposits d ON d.appointment_id = a.id
+     WHERE a.id = $1`,
+    [appointmentId]
+  );
+  return rows[0];
+}
+
+// Avisos de una reserva que ya espera confirmación (awaiting):
+// al cliente, por el canal que eligió, y al profesional, por correo.
+async function notifyNewBooking(appointmentId, client = db) {
+  const a = await loadForMessages(appointmentId, client);
+  const toCustomer = messages.bookingReceived(a);
+  await notifications.send({
+    professionalId: a.professional_id,
+    appointmentId: a.id,
+    type: 'booking_received',
+    channel: a.customer_channel,
+    to: a.customer_channel === 'email' ? a.customer_email : a.customer_whatsapp,
+    ...toCustomer,
+    idempotencyKey: `booking_received:${a.id}`,
+  }, client);
+
+  await notifications.send({
+    professionalId: a.professional_id,
+    appointmentId: a.id,
+    type: 'new_booking',
+    channel: 'email',
+    to: a.professional_email,
+    ...messages.newBooking(a),
+    idempotencyKey: `new_booking:${a.id}`,
+  }, client);
+}
+
 module.exports = {
   HOLD_MINUTES, UNPAID_MINUTES, ACTIVE_STATUSES,
-  minLeadHours, findPublished, expireUnpaid, listSlots, groupByDay,
+  minLeadHours, findPublished, expireUnpaid, listSlots, groupByDay, loadForMessages, notifyNewBooking,
 };

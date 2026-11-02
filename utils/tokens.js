@@ -13,4 +13,12 @@ function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-module.exports = { createToken, hashToken };
+// Código de reserva que ve el cliente, ej. "QP-M2X9K-4F7A".
+// Es aleatorio (no revela el id) y no usa letras que se confunden (0/O, 1/I/L).
+const REFERENCE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+function createReference() {
+  const pick = (length) => Array.from({ length }, () => REFERENCE_ALPHABET[crypto.randomInt(REFERENCE_ALPHABET.length)]).join('');
+  return `QP-${pick(5)}-${pick(4)}`;
+}
+
+module.exports = { createToken, hashToken, createReference };
