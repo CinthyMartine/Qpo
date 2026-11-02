@@ -49,6 +49,44 @@ router.get('/:slug/slots', async (req, res) => {
   res.json({ month, days: bookings.groupByDay(rows) });
 });
 
+/* ---------- GET /api/public/bookings/:reference → estado del pago (para pago.html) ---------- */
+// Solo datos que el cliente ya conoce: nada de RUT, teléfono ni correo.
+router.get('/bookings/:reference', async (req, res) => {
+  const reference = String(req.params.reference).toUpperCase();
+  const notFound = () => new HttpError(404, 'NOT_FOUND', 'No encontramos esa reserva.');
+  if (!/^QP-[A-Z0-9]{4,10}-[A-Z0-9]{4}$/.test(reference)) throw notFound();
+
+  await bookings.expireUnpaid();
+  const { rows } = await db.query(
+    `SELECT a.reference, a.status, a.starts_at, a.customer_channel,
+            (a.policy_snapshot ->> 'confirmHours')::int AS confirm_hours,
+            p.business_name, p.slug, d.amount AS deposit_amount, d.payment_status
+     FROM appointments a
+     JOIN professionals p ON p.id = a.professional_id
+     LEFT JOIN deposits d ON d.appointment_id = a.id
+     WHERE a.reference = $1`,
+    [reference]
+  );
+  const a = rows[0];
+  if (!a) throw notFound();
+
+  let status = 'approved';
+  if (a.status === 'pending_payment') status = 'pending';
+  else if (a.status === 'expired' && a.payment_status === 'rejected') status = 'rejected';
+  else if (a.status === 'expired') status = 'expired';
+
+  res.json({
+    status,
+    reference: a.reference,
+    start: a.starts_at,
+    businessName: a.business_name,
+    slug: a.slug,
+    depositAmount: a.deposit_amount,
+    confirmHours: a.confirm_hours,
+    channel: a.customer_channel,
+  });
+});
+
 /* ---------- Límites de intentos (rutas públicas) ---------- */
 const holdLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

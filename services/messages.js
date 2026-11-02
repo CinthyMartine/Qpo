@@ -32,4 +32,16 @@ function newBooking(a) {
   };
 }
 
-module.exports = { money, firstName, bookingReceived, newBooking };
+// Al cliente: se le devolvió el abono
+function depositRefunded(a, reason) {
+  return {
+    subject: `Te devolvimos el abono de tu reserva en ${a.business_name}`,
+    body: `Hola ${firstName(a.customer_full_name)}:\n\n`
+      + `Te devolvimos el abono de ${money(a.deposit_amount)} de tu reserva ${a.reference}.\n`
+      + `Motivo: ${reason}\n\n`
+      + 'La devolución puede tardar algunos días en verse reflejada, según tu medio de pago.',
+    links: [{ label: 'Reservar otra hora', url: appUrl(`/${a.slug}`) }],
+  };
+}
+
+module.exports = { money, firstName, bookingReceived, newBooking, depositRefunded };
