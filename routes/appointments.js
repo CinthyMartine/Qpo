@@ -156,4 +156,142 @@ router.get('/:id/reference-image', async (req, res, next) => {
   });
 });
 
+/* =========================================================
+   Acciones sobre una cita (sección 4.5)
+   ========================================================= */
+
+const invalidState = (message = 'Esta cita ya cambió de estado. Recarga la página.') =>
+  new HttpError(409, 'INVALID_STATE', message);
+
+function requireReason(body) {
+  const reason = text(body?.reason);
+  if (reason.length < 3 || reason.length > 500) {
+    throw new HttpError(400, 'VALIDATION', 'Escribe el motivo.', { reason: 'Escribe el motivo (mínimo 3 caracteres).' });
+  }
+  return reason;
+}
+
+/**
+ * Ejecuta una acción dentro de una transacción:
+ *  1. Busca la cita del profesional y la bloquea (FOR UPDATE), o 404 si no es suya.
+ *  2. Revisa que su estado permita la acción, o 409 INVALID_STATE.
+ *  3. Ejecuta el cambio (work) y responde con la cita actualizada.
+ * Repetir una acción no duplica efectos: la segunda vez el estado ya no calza y responde 409.
+ */
+async function runAction(req, res, allowedStatuses, work) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) throw new HttpError(404, 'NOT_FOUND', 'No encontramos esa cita.');
+
+  const appointment = await db.transaction(async (client) => {
+    const { rows } = await client.query(
+      `SELECT a.id, a.status, a.starts_at < now() AS is_past
+       FROM appointments a WHERE a.id = $1 AND a.professional_id = $2 FOR UPDATE`,
+      [id, req.professionalId]
+    );
+    const current = rows[0];
+    if (!current || HIDDEN_STATUSES.includes(current.status)) {
+      throw new HttpError(404, 'NOT_FOUND', 'No encontramos esa cita.');
+    }
+    if (!allowedStatuses.includes(current.status)) throw invalidState();
+
+    await work(client, current);
+    return loadAppointment(req.professionalId, id, client);
+  });
+
+  res.json({ appointment });
+}
+
+// Devuelve el abono (si la cita tiene uno vigente o perdido). Devuelve true si devolvió algo.
+async function refundDeposit(client, appointmentId, reason) {
+  const { rowCount } = await client.query(
+    `UPDATE deposits SET status = 'refunded', refunded_at = now(), refund_reason = $2
+     WHERE appointment_id = $1 AND payment_status = 'approved' AND status IN ('active', 'lost')`,
+    [appointmentId, reason]
+  );
+  return rowCount > 0;
+}
+
+/* ---------- POST /api/appointments/:id/confirm   awaiting → confirmed ---------- */
+// Envía la confirmación con el enlace único por el canal del cliente y, además, por correo de respaldo.
+router.post('/:id/confirm', async (req, res) => {
+  await runAction(req, res, ['awaiting'], async (client, current) => {
+    await client.query("UPDATE appointments SET status = 'confirmed' WHERE id = $1", [current.id]);
+
+    const a = await bookings.loadForMessages(current.id, client);
+    const linkUrl = await createLink(a.id, 'confirmation', client);
+    const message = messages.appointmentConfirmed(a, linkUrl);
+    await bookings.notifyCustomer(a, 'confirmation', message, `confirmation:${a.id}`, client);
+    if (a.customer_channel !== 'email') {
+      await bookings.notifyCustomer({ ...a, customer_channel: 'email' }, 'confirmation', message,
+        `confirmation:${a.id}:email`, client);
+    }
+  });
+});
+
+/* ---------- POST /api/appointments/:id/reject   awaiting → rejected (abono devuelto) ---------- */
+router.post('/:id/reject', async (req, res) => {
+  const reason = requireReason(req.body);
+  await runAction(req, res, ['awaiting'], async (client, current) => {
+    await client.query(
+      "UPDATE appointments SET status = 'rejected', status_reason = $2 WHERE id = $1", [current.id, reason]);
+    const refunded = await refundDeposit(client, current.id, reason);
+
+    const a = await bookings.loadForMessages(current.id, client);
+    await bookings.notifyCustomer(a, 'rejection', messages.appointmentRejected(a, reason, refunded),
+      `rejection:${a.id}`, client);
+  });
+});
+
+/* ---------- POST /api/appointments/:id/cancel   confirmed/attended (futura) → cancelled_pro ---------- */
+router.post('/:id/cancel', async (req, res) => {
+  const reason = requireReason(req.body);
+  await runAction(req, res, OPEN_STATUSES, async (client, current) => {
+    if (current.is_past) throw invalidState('Esta cita ya pasó: márcala como realizada o como no asistió.');
+
+    await client.query(
+      "UPDATE appointments SET status = 'cancelled_pro', status_reason = $2 WHERE id = $1", [current.id, reason]);
+    const refunded = await refundDeposit(client, current.id, reason);
+    await client.query('UPDATE appointment_links SET used_at = now() WHERE appointment_id = $1 AND used_at IS NULL',
+      [current.id]);
+
+    const a = await bookings.loadForMessages(current.id, client);
+    await bookings.notifyCustomer(a, 'cancellation', messages.appointmentCancelledByPro(a, reason, refunded),
+      `cancellation:${a.id}`, client);
+  });
+});
+
+/* ---------- POST /api/appointments/:id/complete   confirmed/attended (ya pasada) → done ---------- */
+// El mensaje de seguimiento lo envía el scheduler cuando se cumple el plazo (una sola vez).
+router.post('/:id/complete', async (req, res) => {
+  await runAction(req, res, OPEN_STATUSES, async (client, current) => {
+    if (!current.is_past) throw invalidState('Solo puedes cerrar una cita después de su hora.');
+    await client.query("UPDATE appointments SET status = 'done', closed_at = now() WHERE id = $1", [current.id]);
+    await client.query(
+      "UPDATE deposits SET status = 'used' WHERE appointment_id = $1 AND status = 'active'", [current.id]);
+  });
+});
+
+/* ---------- POST /api/appointments/:id/no-show   confirmed/attended (ya pasada) → no_show ---------- */
+router.post('/:id/no-show', async (req, res) => {
+  await runAction(req, res, OPEN_STATUSES, async (client, current) => {
+    if (!current.is_past) throw invalidState('Solo puedes cerrar una cita después de su hora.');
+    await client.query("UPDATE appointments SET status = 'no_show', closed_at = now() WHERE id = $1", [current.id]);
+    await client.query(
+      "UPDATE deposits SET status = 'lost' WHERE appointment_id = $1 AND status = 'active'", [current.id]);
+  });
+});
+
+/* ---------- POST /api/appointments/:id/refund   no_show / cancelled_client con abono perdido ---------- */
+router.post('/:id/refund', async (req, res) => {
+  const reason = requireReason(req.body);
+  await runAction(req, res, ['no_show', 'cancelled_client'], async (client, current) => {
+    const { rows } = await client.query('SELECT status FROM deposits WHERE appointment_id = $1', [current.id]);
+    if (rows[0]?.status !== 'lost') throw invalidState('Este abono no se puede devolver.');
+    await refundDeposit(client, current.id, reason);
+
+    const a = await bookings.loadForMessages(current.id, client);
+    await bookings.notifyCustomer(a, 'refund', messages.depositRefunded(a, reason), `refund:${a.id}`, client);
+  });
+});
+
 module.exports = router;

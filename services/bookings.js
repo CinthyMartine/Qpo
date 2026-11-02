@@ -127,33 +127,42 @@ async function loadForMessages(appointmentId, client = db) {
   return rows[0];
 }
 
+// Envía un aviso al cliente por el canal que eligió (WhatsApp o correo)
+function notifyCustomer(a, type, message, idempotencyKey, client = db) {
+  return notifications.send({
+    professionalId: a.professional_id,
+    appointmentId: a.id,
+    type,
+    channel: a.customer_channel,
+    to: a.customer_channel === 'email' ? a.customer_email : a.customer_whatsapp,
+    ...message,
+    idempotencyKey,
+  }, client);
+}
+
+// Envía un aviso al profesional (siempre por correo)
+function notifyProfessional(a, type, message, idempotencyKey, client = db) {
+  return notifications.send({
+    professionalId: a.professional_id,
+    appointmentId: a.id,
+    type,
+    channel: 'email',
+    to: a.professional_email,
+    ...message,
+    idempotencyKey,
+  }, client);
+}
+
 // Avisos de una reserva que ya espera confirmación (awaiting):
 // al cliente, por el canal que eligió, y al profesional, por correo.
 async function notifyNewBooking(appointmentId, client = db) {
   const a = await loadForMessages(appointmentId, client);
-  const toCustomer = messages.bookingReceived(a);
-  await notifications.send({
-    professionalId: a.professional_id,
-    appointmentId: a.id,
-    type: 'booking_received',
-    channel: a.customer_channel,
-    to: a.customer_channel === 'email' ? a.customer_email : a.customer_whatsapp,
-    ...toCustomer,
-    idempotencyKey: `booking_received:${a.id}`,
-  }, client);
-
-  await notifications.send({
-    professionalId: a.professional_id,
-    appointmentId: a.id,
-    type: 'new_booking',
-    channel: 'email',
-    to: a.professional_email,
-    ...messages.newBooking(a),
-    idempotencyKey: `new_booking:${a.id}`,
-  }, client);
+  await notifyCustomer(a, 'booking_received', messages.bookingReceived(a), `booking_received:${a.id}`, client);
+  await notifyProfessional(a, 'new_booking', messages.newBooking(a), `new_booking:${a.id}`, client);
 }
 
 module.exports = {
   HOLD_MINUTES, UNPAID_MINUTES, ACTIVE_STATUSES,
-  minLeadHours, findPublished, expireUnpaid, listSlots, groupByDay, loadForMessages, notifyNewBooking,
+     minLeadHours, findPublished, expireUnpaid, listSlots, groupByDay,
+  loadForMessages, notifyCustomer, notifyProfessional, notifyNewBooking,
 };
