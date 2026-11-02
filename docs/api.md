@@ -222,7 +222,7 @@ Reglas del servidor:
 - **Contraseña:** mínimo 8 caracteres, con letras y números. Se guarda con `bcrypt` (nunca en texto plano).
 - **Correo:** formato válido y único (`409 EMAIL_TAKEN`, con `fields.email`).
 - **`service`:** rubro o servicio del profesional (por ejemplo, "Tatuajes"). Obligatorio, entre 3 y 40 caracteres (`fields.service`). Se muestra en la página de reservas, en la de la cita y en el evento de Google Calendar.
-- **`slug`:** entre 3 y 40 caracteres, solo minúsculas, números y guiones, único (`409 SLUG_TAKEN`, con `fields.slug`). Debe rechazar las **palabras reservadas** que chocan con rutas del sitio: `api`, `admin`, `qupo`, `profesional`, `css`, `js`, `img`, `cita`, `reservar`, `pago`, `index`, `design-system`.
+- **`slug`:** entre 3 y 40 caracteres, solo minúsculas, números y guiones, único (`409 SLUG_TAKEN`, con `fields.slug`). Debe rechazar las **palabras reservadas** que chocan con rutas del sitio: `api`, `admin`, `qupo`, `profesional`, `css`, `js`, `img`, `cita`, `reservar`, `pago`, `index`, `design-system`, `dev`, `uploads`.
 - **Login:** un solo mensaje para error de correo o de contraseña (`INVALID_CREDENTIALS`).
 - **Límite de intentos** en `login` y `forgot-password` (`429`).
 - `hasAvailability` permite al frontend avisar "Tus clientes todavía no ven horas para reservar".
@@ -437,7 +437,7 @@ La dirección pública es `https://qupo.cl/{slug}`: el servidor entrega `reserva
 | `reference` | Opcional: una imagen de máximo 5 MB (tipo real validado) |
 | `acceptedPolicy` | Debe ser `"true"`. El servidor guarda una copia de la política vigente junto con la cita |
 
-- **Con abono:** la reserva queda `pending_payment` y `paymentUrl` es la dirección de la pasarela. Al terminar, la pasarela devuelve al cliente a `https://qupo.cl/pago.html?r={reference}`. El estado pasa a `awaiting` cuando la pasarela confirma el pago por el *webhook* (sección 7), **no** cuando el navegador vuelve.
+- **Con abono:** la reserva queda `pending_payment` y `paymentUrl` es la dirección de la pasarela. Al terminar, la pasarela devuelve al cliente a `https://qupo.cl/pago.html?r={reference}`. El estado pasa a `awaiting` cuando la pasarela confirma el pago por el *webhook* (sección 7), **no** cuando el navegador vuelve. En desarrollo, mientras no se integre Mercado Pago, `paymentUrl` es `/dev/pasarela.html?r={reference}` (pasarela simulada).
 - **Sin abono:** la reserva queda `awaiting` de inmediato y `paymentUrl` es `null`.
 - Si la reserva sigue `pending_payment` 10 minutos después de creada, pasa a `expired` y la hora se libera.
 - El monto del abono lo define el servidor con la política del profesional. **Nunca** se acepta un monto enviado por el cliente.
@@ -564,12 +564,11 @@ Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, rechazo, 
 
 - `public/js/api.js` es la **única puerta** entre las pantallas y la API. Agrupa las rutas en `auth`, `policy`, `availability`, `appointments`, `booking` y `links`.
 - Todos los errores llegan a las pantallas como `ApiError`, con `status`, `code`, `message` y `fields`. Si no hay conexión, `code` es `NETWORK`.
-- Mientras `USE_MOCK = true`, las respuestas vienen de `public/js/mock-api.js`, que imita este contrato y guarda los datos en el navegador (`localStorage`, clave `qupo-mock`). Cuenta de prueba: `demo@qupo.cl` / `demo1234`.
-- Cuando el backend esté listo, se cambia `USE_MOCK` a `false` en `api.js`. **Las pantallas no se tocan.**
-- Solo en la simulación:
-  - el token de los enlaces es `cita-{idProfesional}-{idCita}` (por ejemplo, `cita-1-6`); el servidor real usará tokens aleatorios;
-  - el enlace para restablecer la contraseña se muestra en la consola del navegador, en lugar de enviarse por correo;
-  - `pasarela-simulada.html` y `simulatePayment()` reemplazan a la pasarela y su webhook. **Se borran al conectar la pasarela real.**
+- `USE_MOCK = false`: las pantallas usan el servidor real. Con `true` usan `public/js/mock-api.js`, que imita este contrato y guarda los datos en el navegador; sirve para mostrar las pantallas sin servidor. Cuenta de prueba en ambos casos: `demo@qupo.cl` / `demo1234`.
+- **Herramientas de desarrollo** (no existen con `NODE_ENV=production`):
+  - `/dev/notificaciones.html`: los correos y WhatsApp que Qupo habría enviado, agrupados por cita, con el botón "Ejecutar tareas pendientes ahora".
+  - `/dev/pasarela.html`: pasarela de pago simulada. Llama a `POST /api/dev/payments/:reference`, que hace lo mismo que hará el webhook de Mercado Pago.
+  - Conectar Mercado Pago en "Mi cuenta" guarda una cuenta simulada.
 
 ### Qué pantalla usa qué
 
@@ -620,6 +619,11 @@ Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, rechazo, 
 11. **Rubro o servicio:** se pide en el registro (`service`).
 12. **Pantallas:** restablecer contraseña (`restablecer.html`) y retorno del pago (`pago.html`).
 13. **Mi cuenta:** el profesional edita el nombre del negocio, el rubro, el correo y la contraseña, y conecta Mercado Pago por OAuth. El enlace (`slug`) no se puede cambiar.
+14. **Sesiones** guardadas en PostgreSQL (tabla `sessions`), con un *store* propio (`db/session-store.js`).
+15. **Tareas automáticas** (`services/scheduler.js`, cada minuto): se **calculan desde los datos** (fechas de las citas y avisos ya enviados) en vez de guardarse en una tabla. Ninguna se pierde al reiniciar, los recordatorios se recalculan al reagendar y nada se envía dos veces gracias a `notifications.idempotency_key`.
+16. **Recordatorios:** si varios ya vencieron (por ejemplo, la cita se confirmó tarde), se envía solo el más cercano. Se omite si la confirmación o el reagendamiento llegaron después.
+17. **Imágenes** en `uploads/`: la de seguimiento se sirve en `/api/files/followup/:nombre` (nombre aleatorio, va en el mensaje al cliente); la de referencia, en `/api/appointments/:id/reference-image`, solo para el profesional dueño de la cita.
+18. **Avisos simulados:** cada aviso se guarda en `notifications` (con asunto, texto y botones). El envío real solo cambiará `services/notifications.js`.
 
 ### Pendientes
 
@@ -627,3 +631,5 @@ Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, rechazo, 
 2. **WhatsApp:** plantillas de mensajes a aprobar por Meta (confirmación, recordatorios con y sin "Reagendar", seguimiento).
 3. **Solicitud de datos personales:** cómo pide el cliente ver o eliminar sus datos (hoy la política dice que se lo pida al profesional).
 4. **Varios servicios con distinta duración:** mejora futura, fuera del MVP.
+5. **Tabla `scheduled_jobs`:** quedó sin uso (ver la decisión 15). Quitarla del esquema o usarla si se necesita otro tipo de tarea.
+6. **Abonos vencidos** (sección 7, tarea 3): con el reagendamiento actual el cliente elige la nueva hora en el momento, así que el abono no queda "esperando". Definir si hace falta.

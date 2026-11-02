@@ -1,11 +1,10 @@
 // Qupo · Comunicación con el backend
-// Es la única puerta entre las pantallas y la API. Las rutas y los datos siguen docs/api.md.
-//
-// Mientras USE_MOCK sea true, las respuestas vienen de mock-api.js (datos de prueba).
-// Cuando el backend esté listo, se cambia a false y las pantallas no se tocan.
+// Con USE_MOCK = false (lo normal), las pantallas usan el servidor real (/api).
+// Con USE_MOCK = true, usan mock-api.js: datos de prueba guardados en el navegador,
+// útil para mostrar las pantallas sin servidor ni base de datos.
 import * as mock from './mock-api.js';
 
-const USE_MOCK = true;
+const USE_MOCK = false;
 const BASE_URL = '/api';
 
 /* ---------- Error de la API ---------- */

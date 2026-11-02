@@ -249,11 +249,11 @@ Reagendar no es un estado propio: la cita mantiene su estado, cambia de fecha y 
 | Correo | Resend, SendGrid u otro | Por definir. |
 | Imágenes | Cloudinary, S3 u otro | Por definir, con tamaño y formatos máximos. |
 | Calendario | Enlace de Google Calendar, sin API |  |
-| Tareas programadas | Proceso periódico (node-cron) que lee una tabla de tareas pendientes | La tabla permite retomar tareas si el servidor se reinicia. |
+| Tareas programadas | node-cron cada minuto (`services/scheduler.js`) | Las tareas se calculan desde los datos: nada se pierde si el servidor se reinicia y nada se envía dos veces. |
 | Hosting | Por definir | No debe dormir la app, o las tareas programadas fallan. |
 | Control de versiones | Git y GitHub |  |
 
-**Frontend preparado para el backend.** Todas las pantallas piden y envían sus datos por un solo archivo, `api.js`, siguiendo el contrato de `docs/api.md`. Mientras no exista el servidor, las respuestas vienen de una API simulada (`mock-api.js`) que guarda los datos en el navegador, e incluye una pasarela de pago simulada. Cuando el backend esté listo, se cambia una sola línea (`USE_MOCK = false`) y las pantallas no se tocan.
+**Frontend y backend conectados.** Todas las pantallas piden y envían sus datos por un solo archivo, `api.js`, siguiendo el contrato de `docs/api.md`. Mientras se construía el servidor usaron una API simulada (`mock-api.js`); al terminarlo se cambió una sola línea (`USE_MOCK = false`) y las pantallas no se tocaron. La simulación se conserva como respaldo para mostrar las pantallas sin servidor.
 
 ## 11. Alcance, limitaciones y mejoras futuras
 
@@ -287,3 +287,33 @@ Reagendar no es un estado propio: la cita mantiene su estado, cambia de fecha y 
 - [ ] Cómo pide el cliente ver o eliminar sus datos personales (hoy la política indica pedírselo al profesional).
 - [ ] Completar los 9 pasos actuales de la tatuadora y su cifra de inasistencias.
 - [ ] Estrategia de pruebas.
+
+## 14. Cómo ejecutar el proyecto (desarrollo)
+
+Requisitos: Node.js 20 o superior y PostgreSQL 14 o superior.
+
+1. Instalar las dependencias:
+   ```bash
+   npm install
+   ```
+2. Copiar `.env.example` a `.env` y completar `DATABASE_URL` (con la contraseña de PostgreSQL) y `SESSION_SECRET` (un texto largo y aleatorio):
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+3. Crear la base de datos y cargar el esquema y los datos de prueba:
+   ```bash
+   createdb -U postgres qupo
+   psql -U postgres -d qupo -f db/schema.sql
+   psql -U postgres -d qupo -f db/seed.sql
+   ```
+4. Iniciar el servidor:
+   ```bash
+   npm run dev
+   ```
+5. Abrir:
+   - `http://localhost:3000`: la página de inicio.
+   - `http://localhost:3000/profesional/login.html`: el área del profesional (cuenta de prueba `demo@qupo.cl` / `demo1234`).
+   - `http://localhost:3000/estudio-ejemplo`: la página de reservas de la cuenta de prueba.
+   - `http://localhost:3000/dev/notificaciones.html`: los avisos que Qupo habría enviado.
+
+Para volver a los datos de prueba, ejecutar de nuevo `schema.sql` y `seed.sql`.
