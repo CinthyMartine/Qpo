@@ -4,6 +4,7 @@ const session = require('express-session');
 const path = require('path');
 const db = require('./db/pool');
 const PgSessionStore = require('./db/session-store');
+const scheduler = require('./services/scheduler');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 const healthRoutes = require('./routes/health');
 const devRoutes = require('./routes/dev');
@@ -92,6 +93,7 @@ app.listen(PORT, async (error) => {
   try {
     const info = await db.checkConnection();
     console.log(`Base de datos conectada: ${info.database}${info.has_schema ? '' : ' (sin tablas: ejecuta db/schema.sql)'}`);
+    if (info.has_schema) scheduler.start();
   } catch (dbError) {
     console.error(`No se pudo conectar con la base de datos: ${dbError.message}`);
   }
