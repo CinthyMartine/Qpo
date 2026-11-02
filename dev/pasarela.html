@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pasarela simulada · Qupo</title>
+  <meta name="robots" content="noindex">
+
+  <link rel="stylesheet" href="/css/variables.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+</head>
+<body>
+  <!--
+    SOLO DESARROLLO. Reemplaza a Mercado Pago mientras no esté integrado.
+    Llama a /api/dev/payments/:reference, que hace lo mismo que hará el webhook real.
+  -->
+  <main class="container container--narrow">
+    <section class="card">
+      <p><span class="badge badge--pending">Simulación</span></p>
+      <h1>Pasarela de pago simulada</h1>
+      <p>Esta página reemplaza a Mercado Pago mientras no está integrado. Elige qué resultado quieres probar.</p>
+      <p>Reserva: <strong id="reference"></strong></p>
+
+      <div class="modal__actions">
+        <button class="btn btn--primary" type="button" data-result="approved">Aprobar pago</button>
+        <button class="btn" type="button" data-result="pending">Dejar pendiente</button>
+        <button class="btn btn--danger" type="button" data-result="rejected">Rechazar pago</button>
+      </div>
+      <p class="alert alert--warn" id="error" role="alert" hidden></p>
+    </section>
+  </main>
+
+  <script>
+    const reference = new URLSearchParams(window.location.search).get('r') || '';
+    document.getElementById('reference').textContent = reference || '(sin código)';
+    const buttons = document.querySelectorAll('[data-result]');
+
+    buttons.forEach((button) => {
+      button.addEventListener('click', async () => {
+        const error = document.getElementById('error');
+        error.hidden = true;
+        buttons.forEach((item) => { item.disabled = true; });
+
+        try {
+          const response = await fetch(`/api/dev/payments/${encodeURIComponent(reference)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ result: button.dataset.result }),
+          });
+          if (!response.ok) {
+            const data = await response.json().catch(() => null);
+            throw new Error(data?.error?.message || 'No se pudo simular el pago.');
+          }
+          // Igual que la pasarela real: vuelve a Qupo con el código de la reserva
+          window.location.replace(`/pago.html?r=${encodeURIComponent(reference)}`);
+        } catch (problem) {
+          error.textContent = problem.message;
+          error.hidden = false;
+          buttons.forEach((item) => { item.disabled = false; });
+        }
+      });
+    });
+  </script>
+</body>
+</html>

@@ -21,17 +21,19 @@ function detectImageType(buffer) {
 }
 
 /**
- * Middleware que lee UNA imagen enviada con multipart/form-data y la deja en req.image:
- *   { buffer, type }  (type: 'jpg' | 'png' | 'gif' | 'webp')
+ * Middleware que lee un formulario multipart/form-data (el que se usa para enviar archivos).
+ * Deja en req.form los campos de texto (un FormData: req.form.get('fullName'))
+ * y en req.image la imagen del campo fileField, ya revisada: { buffer, type } o null.
  * Usa el lector de formularios que ya trae Node (no hace falta instalar multer).
  */
-function readImage({ field, formField, maxBytes }) {
-  const tooBig = () => new HttpError(400, 'VALIDATION', `La imagen pesa más de ${maxBytes / 1024 / 1024} MB.`,
-    { [formField]: `La imagen pesa más de ${maxBytes / 1024 / 1024} MB.` });
+function readForm({ fileField, formField, maxBytes, required = false }) {
+  const mb = maxBytes / 1024 / 1024;
+  const tooBig = () => new HttpError(400, 'VALIDATION', `La imagen pesa más de ${mb} MB.`,
+    { [formField]: `La imagen pesa más de ${mb} MB.` });
   const notImage = () => new HttpError(400, 'VALIDATION', 'El archivo debe ser una imagen.',
     { [formField]: 'El archivo debe ser una imagen (JPG, PNG, GIF o WEBP).' });
 
-  // Acepta un poco más que maxBytes: el formulario trae, además, sus separadores
+  // Acepta un poco más que maxBytes: el formulario trae, además, los otros campos y sus separadores
   const readBody = express.raw({ type: 'multipart/form-data', limit: maxBytes + 64 * 1024 });
 
   return (req, res, next) => {
@@ -44,8 +46,15 @@ function readImage({ field, formField, maxBytes }) {
         const form = await new Response(req.body, {
           headers: { 'content-type': req.headers['content-type'] },
         }).formData();
-        const file = form.get(field);
-        if (!file || typeof file === 'string') throw notImage();
+        req.form = form;
+        req.image = null;
+
+        const file = form.get(fileField);
+        const hasFile = file && typeof file !== 'string' && file.size > 0;
+        if (!hasFile) {
+          if (required) throw notImage();
+          return next();
+        }
 
         const buffer = Buffer.from(await file.arrayBuffer());
         if (buffer.length > maxBytes) throw tooBig();
@@ -60,6 +69,11 @@ function readImage({ field, formField, maxBytes }) {
       }
     });
   };
+}
+
+// Atajo para las rutas que solo reciben una imagen obligatoria (ej. la de seguimiento)
+function readImage({ field, formField, maxBytes }) {
+  return readForm({ fileField: field, formField, maxBytes, required: true });
 }
 
 // Guarda la imagen con un nombre aleatorio (imposible de adivinar) y devuelve ese nombre
@@ -81,4 +95,4 @@ function isImageName(name) {
   return /^[a-f0-9]{32}\.(jpg|png|gif|webp)$/.test(name);
 }
 
-module.exports = { UPLOADS_DIR, detectImageType, readImage, saveImage, deleteImage, isImageName };
+module.exports = { UPLOADS_DIR, detectImageType, readForm, readImage, saveImage, deleteImage, isImageName };

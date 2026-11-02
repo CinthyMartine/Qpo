@@ -12,6 +12,7 @@ const accountRoutes = require('./routes/account');
 const policyRoutes = require('./routes/policy');
 const availabilityRoutes = require('./routes/availability');
 const fileRoutes = require('./routes/files');
+const publicRoutes = require('./routes/public');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -51,6 +52,7 @@ app.use('/api/account', accountRoutes);
 app.use('/api/policy', policyRoutes);
 app.use('/api/availability', availabilityRoutes);
 app.use('/api/files', fileRoutes);
+app.use('/api/public', publicRoutes);
 // Aquí se irán sumando: auth, policy, availability, appointments, public…
 
 /* ---------- Solo en desarrollo: simulador de notificaciones ---------- */
@@ -58,6 +60,14 @@ if (!IS_PRODUCTION) {
   app.use('/api/dev', devRoutes);
   app.use('/dev', express.static(path.join(__dirname, 'dev')));
 }
+
+/* ---------- Página pública de reservas: qupo.cl/{slug} ---------- */
+// Cualquier dirección con forma de enlace (ej. /estudio-ejemplo) entrega reservar.html;
+// la página lee el slug de la dirección y pide los datos a /api/public/:slug.
+app.get('/:slug', (req, res, next) => {
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(req.params.slug)) return next();
+  res.sendFile(path.join(__dirname, 'public', 'reservar.html'));
+});
 
 /* ---------- Errores (siempre al final) ---------- */
 app.use('/api', notFound);

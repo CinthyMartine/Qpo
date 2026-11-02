@@ -197,8 +197,15 @@ CREATE TABLE slot_holds (
   professional_id  INTEGER     NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
   starts_at        TIMESTAMPTZ NOT NULL,
   ends_at          TIMESTAMPTZ NOT NULL CHECK (ends_at > starts_at),
-  expires_at       TIMESTAMPTZ NOT NULL,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+    expires_at       TIMESTAMPTZ NOT NULL,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+  -- Dos bloqueos no pueden cruzarse para el mismo profesional, aunque lleguen a la vez.
+  -- Los vencidos se borran antes de crear uno nuevo (services/bookings.js).
+  CONSTRAINT slot_holds_no_overlap EXCLUDE USING gist (
+    professional_id WITH =,
+    tstzrange(starts_at, ends_at) WITH &&
+  )
 );
 
 CREATE INDEX slot_holds_lookup_idx ON slot_holds (professional_id, expires_at);

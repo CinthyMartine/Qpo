@@ -3,6 +3,7 @@
 const express = require('express');
 const db = require('../db/pool');
 const notifications = require('../services/notifications');
+const payments = require('../services/payments');
 const { toCamel } = require('../utils/case');
 const { HttpError } = require('../utils/http-error');
 
@@ -45,6 +46,13 @@ router.post('/notifications/test', async (req, res) => {
 router.delete('/notifications', async (req, res) => {
   await db.query('DELETE FROM notifications');
   res.status(204).end();
+});
+
+// POST /api/dev/payments/:reference → simula el resultado del pago (lo usa /dev/pasarela.html)
+// Hace lo mismo que hará el webhook de Mercado Pago: aprobado, rechazado o pendiente.
+router.post('/payments/:reference', async (req, res) => {
+  const result = await payments.applyPaymentResult(String(req.params.reference).toUpperCase(), req.body?.result);
+  res.json({ ok: true, ...result });
 });
 
 module.exports = router;
