@@ -35,6 +35,43 @@ function isReservedSlug(value) {
   return RESERVED_SLUGS.includes(value);
 }
 
+// El valor es un entero y está en la lista permitida (ej. 12, 24, 48 o 72)
+function isOneOf(value, allowed) {
+  return Number.isInteger(value) && allowed.includes(value);
+}
+
+// Hora "HH:MM" (00:00 a 23:59)
+function isTime(value) {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+// "10:30" → 630 minutos desde la medianoche
+function toMinutes(time) {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+// Fecha "YYYY-MM-DD" que existe de verdad (rechaza "2026-02-30")
+function isDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+// Mes "YYYY-MM"
+function isMonth(value) {
+  return typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+
+// Enlace https válido
+function isHttpsUrl(value) {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 // Si hay errores, corta la petición con 400 VALIDATION y un mensaje por campo
 function check(fields) {
   if (Object.keys(fields).length > 0) {
@@ -42,4 +79,7 @@ function check(fields) {
   }
 }
 
-module.exports = { text, isEmail, isValidPassword, isValidSlug, isReservedSlug, check };
+module.exports = {
+  text, isEmail, isValidPassword, isValidSlug, isReservedSlug,
+  isOneOf, isTime, toMinutes, isDate, isMonth, isHttpsUrl, check,
+};
