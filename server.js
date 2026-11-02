@@ -10,6 +10,7 @@ const devRoutes = require('./routes/dev');
 const authRoutes = require('./routes/auth');
 const accountRoutes = require('./routes/account');
 const policyRoutes = require('./routes/policy');
+const availabilityRoutes = require('./routes/availability');
 const fileRoutes = require('./routes/files');
 
 const app = express();
@@ -48,6 +49,7 @@ app.use('/api', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/account', accountRoutes);
 app.use('/api/policy', policyRoutes);
+app.use('/api/availability', availabilityRoutes);
 app.use('/api/files', fileRoutes);
 // Aquí se irán sumando: auth, policy, availability, appointments, public…
 
