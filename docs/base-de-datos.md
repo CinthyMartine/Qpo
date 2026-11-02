@@ -107,7 +107,7 @@ erDiagram
 | | `appointments` | Citas, con los datos del cliente y una copia de la política vigente al reservar. |
 | Abonos | `deposits` | Abono de la cita y su pago en Mercado Pago (solo citas con abono). |
 | Avisos | `appointment_links` | Enlaces únicos de `cita.html` (hash del token). |
-| | `notifications` | Registro de cada correo o WhatsApp enviado. |
+| | `notifications` | Cada correo o WhatsApp: destinatario, asunto, texto y botones. En desarrollo quedan como `simulated`. |
 | | `scheduled_jobs` | Tareas programadas: recordatorios, vencimientos, seguimiento, etc. |
 
 ## Reglas que cumple la propia base de datos

@@ -303,18 +303,24 @@ CREATE TABLE notifications (
   professional_id  INTEGER     NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
   appointment_id   INTEGER     REFERENCES appointments(id) ON DELETE CASCADE,
   type             VARCHAR(30) NOT NULL CHECK (type IN (
-                     'confirmation', 'reminder', 'reschedule', 'cancellation', 'rejection',
-                     'refund', 'followup', 'new_booking', 'close_reminder', 'password_reset')),
+                     'booking_received', 'new_booking', 'confirmation', 'reminder', 'reschedule',
+                     'cancellation', 'rejection', 'refund', 'followup', 'close_reminder',
+                     'password_reset', 'test')),
   channel          VARCHAR(10) NOT NULL CHECK (channel IN ('whatsapp', 'email')),
   recipient        VARCHAR(254) NOT NULL,
-  status           VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'sent', 'failed')),
+  subject          VARCHAR(200),                       -- asunto (solo correo)
+  body             TEXT        NOT NULL,               -- texto del mensaje
+  links            JSONB       NOT NULL DEFAULT '[]',  -- botones: [{ "label": "Ver mi cita", "url": "…" }]
+  status           VARCHAR(10) NOT NULL DEFAULT 'pending'
+                     CHECK (status IN ('pending', 'sent', 'failed', 'simulated')),
+  idempotency_key  TEXT UNIQUE,                        -- evita enviar dos veces el mismo aviso
   provider_id      TEXT,                               -- id del mensaje en WhatsApp o en el correo
   error            TEXT,
   sent_at          TIMESTAMPTZ,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
 
-CREATE INDEX notifications_appointment_idx ON notifications (appointment_id);
+  CONSTRAINT notifications_email_subject_required CHECK (channel <> 'email' OR subject IS NOT NULL)
+);
 
 
 /* =========================================================
