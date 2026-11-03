@@ -49,16 +49,22 @@ function depositRefunded(a, reason) {
 const where = (a) => `${a.business_name}, ${a.policy_snapshot.address}`;
 const instructions = (a) => (a.policy_snapshot.instructions ? `\n${a.policy_snapshot.instructions}` : '');
 
+
+// Texto que acompaña a los botones Asistiré / Reagendar / Cancelar
+const optionsText = (links) => (links.some((link) => link.url.includes('accion=reagendar'))
+  ? 'Con los botones puedes confirmar tu asistencia, reagendar o cancelar.'
+  : 'Con los botones puedes confirmar tu asistencia o cancelar.');
+
 // Al cliente: el profesional confirmó la cita
-function appointmentConfirmed(a, linkUrl) {
+function appointmentConfirmed(a, links) {
   return {
     subject: `Tu cita en ${a.business_name} está confirmada`,
     body: `Hola ${firstName(a.customer_full_name)}:\n\n`
       + `Tu cita quedó confirmada para el ${formatChile(a.starts_at)}.\n`
       + `Te esperamos en ${where(a)}.${instructions(a)}\n\n`
-      + 'Desde el enlace puedes confirmar tu asistencia, reagendar o cancelar.\n\n'
+      + `${optionsText(links)}\n\n`
       + `Código de reserva: ${a.reference}`,
-    links: [{ label: 'Ver mi cita', url: linkUrl }],
+    links,
   };
 }
 
@@ -87,29 +93,27 @@ function appointmentCancelledByPro(a, reason, refunded) {
 }
 
 // Al cliente: recordatorio de la cita. Si ya pasó el límite, solo puede confirmar o cancelar.
-function reminder(a, linkUrl, canChange) {
-  const options = canChange
-    ? 'Desde el enlace puedes confirmar tu asistencia, reagendar o cancelar.'
-    : 'Desde el enlace puedes confirmar tu asistencia o cancelar.';
+function reminder(a, links) {
   return {
     subject: `Recordatorio: tu cita en ${a.business_name}`,
     body: `Hola ${firstName(a.customer_full_name)}:\n\n`
       + `Te recordamos tu cita del ${formatChile(a.starts_at)} en ${where(a)}.${instructions(a)}\n\n`
-      + options,
-    links: [{ label: 'Ver mi cita', url: linkUrl }],
+      + optionsText(links),
+    links,
   };
 }
 
 // Al cliente: reagendaste tu cita
-function rescheduledToCustomer(a, linkUrl) {
+function rescheduledToCustomer(a, links) {
   return {
     subject: `Reagendaste tu cita en ${a.business_name}`,
     body: `Hola ${firstName(a.customer_full_name)}:\n\n`
       + `Tu cita quedó para el ${formatChile(a.starts_at)} en ${where(a)}.\n`
       + (a.reschedules_left > 0
         ? `Te queda${a.reschedules_left === 1 ? '' : 'n'} ${a.reschedules_left} reagendamiento${a.reschedules_left === 1 ? '' : 's'}.`
-        : 'Ya no te quedan reagendamientos disponibles.'),
-    links: [{ label: 'Ver mi cita', url: linkUrl }],
+        : 'Ya no te quedan reagendamientos disponibles.')
+      + `\n\n${optionsText(links)}`,
+    links,
   };
 }
 

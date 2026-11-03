@@ -35,7 +35,9 @@ function timeText(date) {
 }
 
 /* ---------- Estado ---------- */
-const token = new URLSearchParams(window.location.search).get('t') || '';
+const params = new URLSearchParams(window.location.search);
+const token = params.get('t') || '';
+const action = params.get('accion'); // botón que presionó en el mensaje: asistir, reagendar o cancelar
 let detail = null;      // { appointment, professional, depositAmount } (lo envía la API)
 let linkUsed = false;   // cancelar o reagendar gastan el enlace
 let newSlot = null;     // { date: "2026-11-05", time: "10:00" } al reagendar
@@ -298,6 +300,24 @@ $('btn-confirm-resched').addEventListener('click', async (event) => {
   }
 });
 
+/* ---------- Botón presionado en el mensaje ---------- */
+// Asistiré se registra solo al abrir; Reagendar abre el calendario; Cancelar abre la confirmación.
+function runAction() {
+  if (!action) return;
+  // Se quita "accion" de la dirección: si recarga la página, no se repite
+  history.replaceState(null, '', `${window.location.pathname}?t=${encodeURIComponent(token)}`);
+  if ($('actions').hidden) return; // la cita ya no admite cambios
+
+  if (action === 'asistir') {
+    if (detail.appointment.status === 'attended') showResult('attended');
+    else $('btn-attend').click();
+  } else if (action === 'reagendar' && !$('btn-reschedule').disabled) {
+    $('btn-reschedule').click();
+  } else if (action === 'cancelar') {
+    openCancel();
+  }
+}
+
 /* ---------- Inicio ---------- */
 async function init() {
   $('actions').hidden = true;
@@ -308,6 +328,7 @@ async function init() {
   try {
     detail = await links.get(token);
     renderAppointment();
+    runAction();
   } catch (error) {
     handleError(error);
   }

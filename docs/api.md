@@ -468,7 +468,7 @@ La dirección pública es `https://qpo.cl/{slug}`: el servidor entrega `reservar
 
 ## 6. Enlaces únicos del cliente (sin sesión)
 
-Cada mensaje al cliente (confirmación y recordatorios) lleva un enlace con un token aleatorio: `https://qpo.cl/cita.html?t={token}`. La página `cita.html` ofrece las tres opciones: Asistiré, Cancelar y Reagendar.
+Cada mensaje al cliente (confirmación, recordatorios y reagendamiento) trae los botones **Asistiré**, **Reagendar** y **Cancelar**, cada uno con su propio enlace único: `cita.html?t={token}&accion={asistir|reagendar|cancelar}`. "Reagendar" no aparece si ya no quedan reagendamientos o pasó el límite para cambios. Al abrir el enlace, `cita.html` registra la asistencia sola (Asistiré), abre el calendario (Reagendar) o abre la confirmación (Cancelar), según docs/especificacion.md, sección 6.7.
 
 | Método y ruta | Cuerpo | Respuesta |
 |---|---|---|

@@ -5,7 +5,7 @@ const db = require('../db/pool');
 const bookings = require('../services/bookings');
 const messages = require('../services/messages');
 const rateLimit = require('../middleware/rateLimit');
-const { createLink, useAllLinks } = require('../services/links');
+const { createActionLinks, useAllLinks } = require('../services/links');
 const { HttpError } = require('../utils/http-error');
 const { hashToken } = require('../utils/tokens');
 const { text, isDate, isTime } = require('../middleware/validate');
@@ -193,9 +193,9 @@ router.post('/:token/reschedule', async (req, res) => {
     // El enlace usado se gasta; el cliente recibe uno nuevo con la nueva fecha
     await useAllLinks(row.id, client);
     const a = await bookings.loadForMessages(row.id, client);
-    const linkUrl = await createLink(a.id, 'confirmation', client);
+    const actionLinks = await createActionLinks(a, 'confirmation', client);
     const key = `reschedule:${a.id}:${a.reschedules_used}`;
-    await bookings.notifyCustomer(a, 'reschedule', messages.rescheduledToCustomer(a, linkUrl), key, client);
+    await bookings.notifyCustomer(a, 'reschedule', messages.rescheduledToCustomer(a, actionLinks), key, client);
     await bookings.notifyProfessional(a, 'reschedule', messages.rescheduledToPro(a, row.starts_at), `${key}:pro`, client);
 
     return { ...row, ...rows[0] };
