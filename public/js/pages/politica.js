@@ -304,15 +304,21 @@ function showPublished(published) {
   saveButton.textContent = published ? 'Guardar cambios' : 'Guardar y publicar mi enlace';
 }
 
-function showPublishCard() {
+function showPublishCard({ justSaved = false } = {}) {
   $('publish-link').textContent = `qupo.cl/${slug}`;
   // Mientras no exista la ruta qupo.cl/{slug} en el servidor, la página se abre con ?slug=
   $('view-page').href = `/reservar.html?slug=${encodeURIComponent(slug)}`;
 
   const card = $('publish-card');
   card.hidden = false;
-  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  card.focus({ preventScroll: true });
+  // El mensaje "Política guardada" solo aparece justo después de guardar
+  $('publish-saved').hidden = !justSaved;
+
+  // Solo después de guardar se baja hasta el cuadro; al entrar a la página, no
+  if (justSaved) {
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    card.focus({ preventScroll: true });
+  }
 }
 
 function showPageError(error) {
@@ -369,7 +375,7 @@ form.addEventListener('submit', async (event) => {
 
   if (!result) return;
   showPublished(result.published);
-  showPublishCard();
+  showPublishCard({ justSaved: true });
 });
 
 $('copy-link').addEventListener('click', async (event) => {
@@ -414,6 +420,7 @@ async function init() {
 
   saveButton.disabled = false;
   showPublished(published);
+  if (published) showPublishCard(); // si ya está publicado, el enlace queda siempre a la vista
   renderPreview();
 }
 
