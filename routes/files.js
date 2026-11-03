@@ -1,4 +1,4 @@
-// Qupo · Archivos subidos (carpeta uploads/, fuera de public/)
+// Qpo · Archivos subidos (carpeta uploads/, fuera de public/)
 // La imagen de seguimiento va dentro de un mensaje al cliente, así que se puede ver
 // sin sesión: su nombre es aleatorio (32 caracteres) y no se puede adivinar.
 // Las imágenes de referencia de las citas (paso 17) tendrán su propia ruta con sesión.

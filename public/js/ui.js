@@ -1,4 +1,4 @@
-// Qupo · Utilidades de interfaz y validación
+// Qpo · Utilidades de interfaz y validación
 
 export function formatMoney(amount) {
   return new Intl.NumberFormat('es-CL', {
@@ -130,7 +130,7 @@ export function policyLines({ requiresDeposit, reschedules, rescheduleDays, conf
   }
 
   lines.push('Registramos si asistes a tus citas. Solo el profesional puede ver ese historial.');
-  lines.push('Para ver o eliminar tus datos personales, escribe a privacidad@qupo.cl indicando tu RUT o WhatsApp.');
+  lines.push('Para ver o eliminar tus datos personales, escribe a privacidad@qpo.cl indicando tu RUT o WhatsApp.');
   return lines;
 }
 

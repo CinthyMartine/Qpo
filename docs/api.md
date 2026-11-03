@@ -1,4 +1,4 @@
-# Qupo · Contrato de la API
+# Qpo · Contrato de la API
 
 Este documento describe qué datos intercambian el frontend y el backend. Es la referencia para construir las rutas de `routes/` y la que ya usa el frontend a través de `public/js/api.js`.
 
@@ -222,14 +222,14 @@ Reglas del servidor:
 - **Contraseña:** mínimo 8 caracteres, con letras y números. Se guarda con `bcrypt` (nunca en texto plano).
 - **Correo:** formato válido y único (`409 EMAIL_TAKEN`, con `fields.email`).
 - **`service`:** rubro o servicio del profesional (por ejemplo, "Tatuajes"). Obligatorio, entre 3 y 40 caracteres (`fields.service`). Se muestra en la página de reservas, en la de la cita y en el evento de Google Calendar.
-- **`slug`:** entre 3 y 40 caracteres, solo minúsculas, números y guiones, único (`409 SLUG_TAKEN`, con `fields.slug`). Debe rechazar las **palabras reservadas** que chocan con rutas del sitio: `api`, `admin`, `qupo`, `profesional`, `css`, `js`, `img`, `cita`, `reservar`, `pago`, `index`, `design-system`, `dev`, `uploads`.
+- **`slug`:** entre 3 y 40 caracteres, solo minúsculas, números y guiones, único (`409 SLUG_TAKEN`, con `fields.slug`). Debe rechazar las **palabras reservadas** que chocan con rutas del sitio: `api`, `admin`, `qupo`, `qpo`, `profesional`, `css`, `js`, `img`, `cita`, `reservar`, `pago`, `index`, `design-system`, `dev`, `uploads`.
 - **Login:** un solo mensaje para error de correo o de contraseña (`INVALID_CREDENTIALS`).
 - **Límite de intentos** en `login` y `forgot-password` (`429`).
 - `hasAvailability` permite al frontend avisar "Tus clientes todavía no ven horas para reservar".
 
 ### Recuperar la contraseña
 
-1. `forgot-password` envía un correo con el enlace `https://qupo.cl/profesional/restablecer.html?token={token}`.
+1. `forgot-password` envía un correo con el enlace `https://qpo.cl/profesional/restablecer.html?token={token}`.
 2. El token se guarda como **hash**, vence en **1 hora** y sirve **una sola vez**.
 3. `reset-password` responde:
    - `410 LINK_EXPIRED` si el token no existe, venció o ya se usó (la pantalla muestra "Este enlace ya no es válido");
@@ -246,7 +246,7 @@ Todas estas rutas responden `401 UNAUTHENTICATED` sin sesión y solo operan sobr
 | Método y ruta | Cuerpo | Respuesta |
 |---|---|---|
 | `GET /api/policy` | — | `200` con `{ "policy": {...} }`, o `404` si aún no la define |
-| `PUT /api/policy` | La política completa (sección 2), sin `followup.imageUrl` | `200` con `{ "policy": {...}, "published": true, "publicUrl": "https://qupo.cl/estudio-luna" }` |
+| `PUT /api/policy` | La política completa (sección 2), sin `followup.imageUrl` | `200` con `{ "policy": {...}, "published": true, "publicUrl": "https://qpo.cl/estudio-luna" }` |
 
 - **Sin política guardada no se puede publicar el enlace de reservas.** El primer `PUT` válido lo publica.
 - Cambiar la política **no afecta** a las reservas ya hechas: cada cita guarda una copia de la política vigente al momento de reservar.
@@ -355,18 +355,18 @@ Reglas del servidor:
 
 **Conectar Mercado Pago (OAuth):**
 
-1. `connect` arma la dirección de autorización de Mercado Pago con el `client_id` de Qupo, un `state` aleatorio guardado en la sesión (protección contra CSRF) y la `redirect_uri` del `callback`.
-2. El profesional inicia sesión en Mercado Pago y autoriza a Qupo.
+1. `connect` arma la dirección de autorización de Mercado Pago con el `client_id` de Qpo, un `state` aleatorio guardado en la sesión (protección contra CSRF) y la `redirect_uri` del `callback`.
+2. El profesional inicia sesión en Mercado Pago y autoriza a Qpo.
 3. Mercado Pago llama al `callback` con un `code`. El servidor verifica el `state`, cambia el `code` por el `access_token` y el `refresh_token` del profesional, los guarda **cifrados** y redirige a `cuenta.html?mp=conectado`. Si el profesional canceló, a `?mp=cancelado`; si algo falló, a `?mp=error`.
 4. Los tokens **nunca** se envían al frontend. El `access_token` dura 180 días y se renueva con el `refresh_token` antes de vencer.
-5. Los pagos de abonos (sección 5) se crean con el `access_token` del profesional: el dinero llega directo a su cuenta y Qupo no cobra comisión (`marketplace_fee` en 0).
+5. Los pagos de abonos (sección 5) se crean con el `access_token` del profesional: el dinero llega directo a su cuenta y Qpo no cobra comisión (`marketplace_fee` en 0).
 6. Si la política exige abono y el profesional no tiene Mercado Pago conectado, `POST /api/public/:slug/appointments` responde `409 PAYMENTS_NOT_READY` ("Este profesional aún no puede recibir abonos").
 
 ---
 
 ## 5. Página pública de reservas (sin sesión)
 
-La dirección pública es `https://qupo.cl/{slug}`: el servidor entrega `reservar.html` para ese `slug`. Mientras esa ruta no exista, el frontend también acepta `reservar.html?slug={slug}`.
+La dirección pública es `https://qpo.cl/{slug}`: el servidor entrega `reservar.html` para ese `slug`. Mientras esa ruta no exista, el frontend también acepta `reservar.html?slug={slug}`.
 
 | Método y ruta | Cuerpo | Respuesta |
 |---|---|---|
@@ -437,7 +437,7 @@ La dirección pública es `https://qupo.cl/{slug}`: el servidor entrega `reserva
 | `reference` | Opcional: una imagen de máximo 5 MB (tipo real validado) |
 | `acceptedPolicy` | Debe ser `"true"`. El servidor guarda una copia de la política vigente junto con la cita |
 
-- **Con abono:** la reserva queda `pending_payment` y `paymentUrl` es la dirección de la pasarela. Al terminar, la pasarela devuelve al cliente a `https://qupo.cl/pago.html?r={reference}`. El estado pasa a `awaiting` cuando la pasarela confirma el pago por el *webhook* (sección 7), **no** cuando el navegador vuelve. En desarrollo, mientras no se integre Mercado Pago, `paymentUrl` es `/dev/pasarela.html?r={reference}` (pasarela simulada).
+- **Con abono:** la reserva queda `pending_payment` y `paymentUrl` es la dirección de la pasarela. Al terminar, la pasarela devuelve al cliente a `https://qpo.cl/pago.html?r={reference}`. El estado pasa a `awaiting` cuando la pasarela confirma el pago por el *webhook* (sección 7), **no** cuando el navegador vuelve. En desarrollo, mientras no se integre Mercado Pago, `paymentUrl` es `/dev/pasarela.html?r={reference}` (pasarela simulada).
 - **Sin abono:** la reserva queda `awaiting` de inmediato y `paymentUrl` es `null`.
 - Si la reserva sigue `pending_payment` 10 minutos después de creada, pasa a `expired` y la hora se libera.
 - El monto del abono lo define el servidor con la política del profesional. **Nunca** se acepta un monto enviado por el cliente.
@@ -468,7 +468,7 @@ La dirección pública es `https://qupo.cl/{slug}`: el servidor entrega `reserva
 
 ## 6. Enlaces únicos del cliente (sin sesión)
 
-Cada mensaje al cliente (confirmación y recordatorios) lleva un enlace con un token aleatorio: `https://qupo.cl/cita.html?t={token}`. La página `cita.html` ofrece las tres opciones: Asistiré, Cancelar y Reagendar.
+Cada mensaje al cliente (confirmación y recordatorios) lleva un enlace con un token aleatorio: `https://qpo.cl/cita.html?t={token}`. La página `cita.html` ofrece las tres opciones: Asistiré, Cancelar y Reagendar.
 
 | Método y ruta | Cuerpo | Respuesta |
 |---|---|---|
@@ -564,9 +564,9 @@ Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, rechazo, 
 
 - `public/js/api.js` es la **única puerta** entre las pantallas y la API. Agrupa las rutas en `auth`, `policy`, `availability`, `appointments`, `booking` y `links`.
 - Todos los errores llegan a las pantallas como `ApiError`, con `status`, `code`, `message` y `fields`. Si no hay conexión, `code` es `NETWORK`.
-- `USE_MOCK = false`: las pantallas usan el servidor real. Con `true` usan `public/js/mock-api.js`, que imita este contrato y guarda los datos en el navegador; sirve para mostrar las pantallas sin servidor. Cuenta de prueba en ambos casos: `demo@qupo.cl` / `demo1234`.
+- `USE_MOCK = false`: las pantallas usan el servidor real. Con `true` usan `public/js/mock-api.js`, que imita este contrato y guarda los datos en el navegador; sirve para mostrar las pantallas sin servidor. Cuenta de prueba en ambos casos: `demo@qpo.cl` / `demo1234`.
 - **Herramientas de desarrollo** (no existen con `NODE_ENV=production`):
-  - `/dev/notificaciones.html`: los correos y WhatsApp que Qupo habría enviado, agrupados por cita, con el botón "Ejecutar tareas pendientes ahora".
+  - `/dev/notificaciones.html`: los correos y WhatsApp que Qpo habría enviado, agrupados por cita, con el botón "Ejecutar tareas pendientes ahora".
   - `/dev/pasarela.html`: pasarela de pago simulada. Llama a `POST /api/dev/payments/:reference`, que hace lo mismo que hará el webhook de Mercado Pago.
   - Conectar Mercado Pago en "Mi cuenta" guarda una cuenta simulada.
 

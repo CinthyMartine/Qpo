@@ -1,4 +1,4 @@
-// Qupo · Panel del profesional
+// Qpo · Panel del profesional
 import { appointments as appointmentsApi, policy as policyApi } from '../api.js';
 import { WEEKDAYS, buildMonth, monthName, formatLong, toKey, fromKey, toChileDate, nowInChile } from '../calendar.js';
 import { formatMoney, formatRut, showFieldErrors, showApiError, setBusy } from '../ui.js';

@@ -1,4 +1,4 @@
-// Qupo · Validaciones reutilizables
+// Qpo · Validaciones reutilizables
 // Validar SIEMPRE en el servidor: lo que valida el navegador es solo comodidad.
 const { HttpError } = require('../utils/http-error');
 
@@ -7,7 +7,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 // Enlaces que chocan con rutas del sitio (docs/api.md, sección 3)
 const RESERVED_SLUGS = [
-  'api', 'admin', 'qupo', 'profesional', 'css', 'js', 'img', 'cita', 'reservar',
+  'api', 'admin', 'qupo', 'qpo', 'profesional', 'css', 'js', 'img', 'cita', 'reservar',
   'pago', 'index', 'design-system', 'dev', 'uploads',
 ];
 

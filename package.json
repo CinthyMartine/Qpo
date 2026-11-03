@@ -1,5 +1,5 @@
 {
-  "name": "qupo",
+  "name": "qpo",
   "version": "1.0.0",
   "description": "Sistema de agendamiento con abono y recordatorios para emprendedores que venden por Instagram y WhatsApp.",
   "main": "server.js",

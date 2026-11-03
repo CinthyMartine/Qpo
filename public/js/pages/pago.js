@@ -1,4 +1,4 @@
-// Qupo · Retorno de la pasarela de pago
+// Qpo · Retorno de la pasarela de pago
 // La pasarela devuelve al cliente a pago.html?r={código de la reserva}.
 // La página no confía en la dirección: le pregunta a la API cómo quedó el pago.
 import { booking } from '../api.js';

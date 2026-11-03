@@ -1,4 +1,4 @@
-// Qupo · Textos de los avisos (correo y WhatsApp)
+// Qpo · Textos de los avisos (correo y WhatsApp)
 // Cada función recibe los datos de la cita y devuelve { subject, body, links } listo para
 // notifications.send(). Así los textos están en un solo lugar y son fáciles de revisar.
 const { formatChile } = require('../utils/dates');

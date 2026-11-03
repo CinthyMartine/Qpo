@@ -1,5 +1,5 @@
 -- =========================================================
--- Qupo · Esquema de la base de datos (PostgreSQL 14 o superior)
+-- Qpo · Esquema de la base de datos (PostgreSQL 14 o superior)
 -- =========================================================
 -- Sigue docs/especificacion.md y docs/api.md.
 --

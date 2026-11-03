@@ -1,4 +1,4 @@
-// Qupo · Fechas en hora de Chile
+// Qpo · Fechas en hora de Chile
 // El servidor puede estar en cualquier zona horaria; "hoy" y "este mes" siempre se
 // calculan en America/Santiago, que es donde atienden los profesionales.
 const TIME_ZONE = 'America/Santiago';

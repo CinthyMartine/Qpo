@@ -1,4 +1,4 @@
-// Qupo · Sesiones guardadas en PostgreSQL
+// Qpo · Sesiones guardadas en PostgreSQL
 // express-session necesita un "store": un lugar donde guardar las sesiones.
 // El que trae por defecto las guarda en memoria y se borran al reiniciar el servidor,
 // así que usamos la tabla sessions.

@@ -1,4 +1,4 @@
-// Qupo · Mi cuenta (docs/api.md, sección 4.6)
+// Qpo · Mi cuenta (docs/api.md, sección 4.6)
 // Todas las rutas exigen sesión y solo tocan la cuenta del profesional conectado.
 const express = require('express');
 const bcrypt = require('bcryptjs');

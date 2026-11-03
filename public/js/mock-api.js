@@ -1,20 +1,20 @@
-// Qupo · API simulada
+// Qpo · API simulada
 // Imita las respuestas de docs/api.md mientras no existe el backend.
 // Guarda los datos en el navegador (localStorage) para que se mantengan al cambiar de página.
 // Cuando el backend esté listo, este archivo deja de usarse (USE_MOCK = false en api.js).
 //
 // Para borrar los datos de prueba, escribe en la consola del navegador:
-//   localStorage.removeItem('qupo-mock')
+//   localStorage.removeItem('qpo-mock')
 import { toKey, toChileDate, buildSlots } from './calendar.js';
 import { minLeadHours, normalizeRut } from './ui.js';
-const STORAGE_KEY = 'qupo-mock';
+const STORAGE_KEY = 'qpo-mock';
 const DELAY_MS = 600; // espera simulada de cada respuesta
 
 // Palabras que chocan con rutas del sitio (docs/api.md, sección 3)
-const RESERVED_SLUGS = ['api', 'admin', 'qupo', 'profesional', 'css', 'js', 'img', 'cita', 'reservar', 'index', 'design-system'];
+const RESERVED_SLUGS = ['api', 'admin', 'qupo', 'qpo', 'profesional', 'css', 'js', 'img', 'cita', 'reservar', 'index', 'design-system'];
 
 /* ---------- Datos iniciales ---------- */
-// Cuenta de prueba: demo@qupo.cl / demo1234
+// Cuenta de prueba: demo@qpo.cl / demo1234
 // OJO: la contraseña se guarda tal cual SOLO porque es una simulación.
 // El servidor real la guardará con bcrypt.
 function initialData() {
@@ -26,7 +26,7 @@ function initialData() {
         id: 1,
         businessName: 'Estudio de ejemplo',
         service: 'Tatuaje',
-        email: 'demo@qupo.cl',
+        email: 'demo@qpo.cl',
         password: 'demo1234',
         slug: 'estudio-ejemplo',
         policy: null,
@@ -235,7 +235,7 @@ export async function savePolicy(policy) {
   return {
     policy: professional.policy,
     published: true,
-    publicUrl: `https://qupo.cl/${professional.slug}`,
+    publicUrl: `https://qpo.cl/${professional.slug}`,
   };
 }
 

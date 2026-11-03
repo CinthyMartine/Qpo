@@ -7,7 +7,7 @@ const router = express.Router();
 
 // GET /api/salud → el servidor responde
 router.get('/salud', (req, res) => {
-  res.json({ ok: true, app: 'Qupo' });
+  res.json({ ok: true, app: 'Qpo' });
 });
 
 // GET /api/salud/db → el servidor alcanza la base y el esquema está cargado

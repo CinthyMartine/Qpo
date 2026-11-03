@@ -34,7 +34,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 /* ---------- Sesiones (después de los archivos estáticos: las imágenes y el CSS no las necesitan) ---------- */
 if (IS_PRODUCTION) app.set('trust proxy', 1); // detrás de un proxy con HTTPS
 app.use(session({
-  name: 'qupo.sid',
+  name: 'qpo.sid',
   secret: process.env.SESSION_SECRET,
   store: new PgSessionStore(),
   resave: false,               // no guardar si la sesión no cambió
@@ -66,7 +66,7 @@ if (!IS_PRODUCTION) {
   app.use('/dev', express.static(path.join(__dirname, 'dev')));
 }
 
-/* ---------- Página pública de reservas: qupo.cl/{slug} ---------- */
+/* ---------- Página pública de reservas: qpo.cl/{slug} ---------- */
 // Cualquier dirección con forma de enlace (ej. /estudio-ejemplo) entrega reservar.html;
 // la página lee el slug de la dirección y pide los datos a /api/public/:slug.
 app.get('/:slug', (req, res, next) => {
@@ -82,14 +82,14 @@ app.listen(PORT, async (error) => {
   // Si el servidor no pudo arrancar, Express 5 entrega el error aquí
   if (error) {
     if (error.code === 'EADDRINUSE') {
-      console.error(`El puerto ${PORT} ya está en uso: probablemente Qupo ya está corriendo en otra terminal.`);
+      console.error(`El puerto ${PORT} ya está en uso: probablemente Qpo ya está corriendo en otra terminal.`);
     } else {
       console.error('No se pudo iniciar el servidor:', error.message);
     }
     process.exit(1);
   }
 
-  console.log(`Qupo corriendo en http://localhost:${PORT}`);
+  console.log(`Qpo corriendo en http://localhost:${PORT}`);
   try {
     const info = await db.checkConnection();
     console.log(`Base de datos conectada: ${info.database}${info.has_schema ? '' : ' (sin tablas: ejecuta db/schema.sql)'}`);

@@ -1,4 +1,4 @@
-// Qupo · Mi cuenta del profesional
+// Qpo · Mi cuenta del profesional
 import { account } from '../api.js';
 import { isEmail, showFieldErrors, showApiError, setBusy, setupPasswordToggles, publicUrl } from '../ui.js';
 import { setupProfessionalPage } from '../session.js';

@@ -1,4 +1,4 @@
-// Qupo · Autenticación del profesional (docs/api.md, sección 3)
+// Qpo · Autenticación del profesional (docs/api.md, sección 3)
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db/pool');
@@ -140,7 +140,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 router.post('/logout', (req, res, next) => {
   req.session.destroy((error) => {
     if (error) return next(error);
-    res.clearCookie('qupo.sid');
+    res.clearCookie('qpo.sid');
     res.status(204).end();
   });
 });
@@ -210,9 +210,9 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
           type: 'password_reset',
           channel: 'email',
           to: professional.email,
-          subject: 'Crea una contraseña nueva para Qupo',
+          subject: 'Crea una contraseña nueva para Qpo',
           body: `Hola ${professional.business_name}:\n\n`
-            + 'Recibimos una solicitud para cambiar la contraseña de tu cuenta en Qupo.\n'
+            + 'Recibimos una solicitud para cambiar la contraseña de tu cuenta en Qpo.\n'
             + 'El enlace sirve una sola vez y vence en 1 hora.\n\n'
             + 'Si no fuiste tú, ignora este correo: tu contraseña no cambia.',
           links: [{

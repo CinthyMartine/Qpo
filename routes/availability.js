@@ -1,4 +1,4 @@
-// Qupo · Disponibilidad (docs/api.md, secciones 2 y 4.2)
+// Qpo · Disponibilidad (docs/api.md, secciones 2 y 4.2)
 const express = require('express');
 const db = require('../db/pool');
 const requireAuth = require('../middleware/requireAuth');

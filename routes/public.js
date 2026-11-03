@@ -1,4 +1,4 @@
-// Qupo · Página pública de reservas (docs/api.md, sección 5). No requiere sesión.
+// Qpo · Página pública de reservas (docs/api.md, sección 5). No requiere sesión.
 const express = require('express');
 const db = require('../db/pool');
 const bookings = require('../services/bookings');

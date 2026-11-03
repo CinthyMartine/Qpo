@@ -1,4 +1,4 @@
-// Qupo · Tokens para enlaces (recuperar contraseña, enlaces del cliente)
+// Qpo · Tokens para enlaces (recuperar contraseña, enlaces del cliente)
 // El token va en el enlace; en la base se guarda SOLO su hash. Así, aunque alguien
 // lea la base de datos, no puede usar los enlaces.
 const crypto = require('crypto');
