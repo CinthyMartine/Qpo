@@ -38,8 +38,16 @@
   margin: var(--space-6) 0 var(--space-3);
 }
 
+.cal__head .btn:first-child {
+  justify-self: start;
+}
+
 .cal__head .btn:last-child {
   justify-self: end;
+}
+
+.cal__head .btn {
+  min-width: 7rem;
 }
 
 .cal__title {
@@ -174,6 +182,11 @@
 
   .cal__head {
     grid-template-columns: auto 1fr auto;
+  }
+
+
+  .cal__head .btn {
+    min-width: 6.5rem;
   }
 
   .cal__title {
