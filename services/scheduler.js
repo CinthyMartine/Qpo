@@ -8,7 +8,7 @@ const cron = require('node-cron');
 const db = require('../db/pool');
 const bookings = require('./bookings');
 const messages = require('./messages');
-const { createLink } = require('./links');
+const { createActionLinks } = require('./links');
 
 const CLOSE_REMINDER_DAYS = 3;   // aviso al profesional si no cierra una cita 3 días después
 const FOLLOWUP_MAX_AGE_DAYS = 30; // no enviar seguimientos de citas cerradas hace más de 30 días
@@ -80,9 +80,9 @@ async function sendReminders() {
 
     await db.transaction(async (client) => {
       const a = await bookings.loadForMessages(row.id, client);
-      const linkUrl = await createLink(a.id, 'reminder', client);
-      const canChange = new Date() <= row.change_deadline; // después del límite: solo asistir o cancelar
-      await bookings.notifyCustomer(a, 'reminder', messages.reminder(a, linkUrl, canChange), key, client);
+      // Después del límite para cambios, createActionLinks no incluye "Reagendar"
+      const actionLinks = await createActionLinks(a, 'reminder', client);
+      await bookings.notifyCustomer(a, 'reminder', messages.reminder(a, actionLinks), key, client);
     });
     sent += 1;
   }

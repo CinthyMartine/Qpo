@@ -24,4 +24,26 @@ async function useAllLinks(appointmentId, client = db) {
   );
 }
 
-module.exports = { createLink, useAllLinks };
+// Botones del cliente: un enlace único por cada opción (docs/especificacion.md, sección 6.7).
+// "Reagendar" solo aparece si le quedan reagendamientos y aún no pasa el límite para cambios.
+// Devuelve la lista lista para usar en "links" de un mensaje.
+async function createActionLinks(a, purpose, client = db) {
+  const limitHours = Number(a.policy_snapshot.cancelLimitHours) || 0;
+  const changeDeadline = new Date(new Date(a.starts_at).getTime() - limitHours * 3600 * 1000);
+  const canReschedule = a.reschedules_left > 0 && new Date() <= changeDeadline;
+
+  const actions = [
+    ['Asistiré', 'asistir'],
+    ...(canReschedule ? [['Reagendar', 'reagendar']] : []),
+    ['Cancelar', 'cancelar'],
+  ];
+
+  const links = [];
+  for (const [label, action] of actions) {
+    const url = await createLink(a.id, purpose, client); // cada botón con su propio token
+    links.push({ label, url: `${url}&accion=${action}` });
+  }
+  return links;
+}
+
+module.exports = { createLink, createActionLinks, useAllLinks };

@@ -5,7 +5,7 @@ const db = require('../db/pool');
 const requireAuth = require('../middleware/requireAuth');
 const bookings = require('../services/bookings');
 const messages = require('../services/messages');
-const { createLink } = require('../services/links');
+const { createActionLinks } = require('../services/links');
 const { HttpError } = require('../utils/http-error');
 const { UPLOADS_DIR, isImageName } = require('../utils/images');
 const { text, isMonth } = require('../middleware/validate');
@@ -218,8 +218,8 @@ router.post('/:id/confirm', async (req, res) => {
     await client.query("UPDATE appointments SET status = 'confirmed' WHERE id = $1", [current.id]);
 
     const a = await bookings.loadForMessages(current.id, client);
-    const linkUrl = await createLink(a.id, 'confirmation', client);
-    const message = messages.appointmentConfirmed(a, linkUrl);
+    const actionLinks = await createActionLinks(a, 'confirmation', client);
+    const message = messages.appointmentConfirmed(a, actionLinks);
     await bookings.notifyCustomer(a, 'confirmation', message, `confirmation:${a.id}`, client);
     if (a.customer_channel !== 'email') {
       await bookings.notifyCustomer({ ...a, customer_channel: 'email' }, 'confirmation', message,
