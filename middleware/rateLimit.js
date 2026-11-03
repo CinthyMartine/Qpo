@@ -1,4 +1,4 @@
-// Qupo · Límite de intentos (docs/api.md, sección 9)
+// Qpo · Límite de intentos (docs/api.md, sección 9)
 // Cuenta cuántas veces se usa una ruta en una ventana de tiempo. Si se pasa del
 // máximo, responde 429 RATE_LIMITED hasta que la ventana termine.
 // Los contadores viven en memoria: se reinician si se reinicia el servidor.

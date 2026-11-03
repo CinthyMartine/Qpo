@@ -1,11 +1,11 @@
 -- =========================================================
--- Qupo · Datos de prueba
+-- Qpo · Datos de prueba
 -- =========================================================
 -- Ejecutar DESPUÉS de schema.sql. Las fechas se calculan desde HOY,
 -- así que los datos sirven igual aunque lo ejecutes en un mes más.
 --
 -- Cuenta de prueba (la misma de la API simulada):
---   demo@qupo.cl / demo1234   ·   enlace: estudio-ejemplo
+--   demo@qpo.cl / demo1234   ·   enlace: estudio-ejemplo
 --
 -- Enlaces de cliente de prueba (el token se guarda como hash SHA-256):
 --   cita.html?t=demo-diego     (confirmada, en 4 días)
@@ -33,7 +33,7 @@ $$ LANGUAGE sql STABLE;
 
 /* ---------- Profesional ---------- */
 INSERT INTO professionals (business_name, service, email, password_hash, slug)
-VALUES ('Estudio de ejemplo', 'Tatuajes', 'demo@qupo.cl', crypt('demo1234', gen_salt('bf', 10)), 'estudio-ejemplo');
+VALUES ('Estudio de ejemplo', 'Tatuajes', 'demo@qpo.cl', crypt('demo1234', gen_salt('bf', 10)), 'estudio-ejemplo');
 
 
 /* ---------- Política ---------- */
@@ -179,7 +179,7 @@ JOIN (VALUES
    'Tu cita en Estudio de ejemplo está confirmada',
    E'Hola Diego:\n\nTu cita quedó confirmada. Te esperamos en Av. Providencia 1234, oficina 5, Santiago.\nToca el timbre 5. Llega 10 minutos antes.\n\nCódigo de reserva: QP-DEMO-0006',
    '[{"label": "Ver mi cita", "url": "/cita.html?t=demo-diego"}]', INTERVAL '3 days'),
-  ('QP-DEMO-0004', 'new_booking', 'email', 'demo@qupo.cl',
+  ('QP-DEMO-0004', 'new_booking', 'email', 'demo@qpo.cl',
    'Nueva reserva: Ana Pérez',
    E'Ana Pérez reservó una hora y pagó el abono de $15.000.\nTienes 24 horas para confirmarla o rechazarla.',
    '[{"label": "Ir al panel", "url": "/profesional/panel.html"}]', INTERVAL '2 hours'),
@@ -196,7 +196,7 @@ JOIN (VALUES
 -- La política del demo exige abono, y sin Mercado Pago no se pueden recibir reservas con abono
 INSERT INTO mercadopago_accounts
   (professional_id, mp_user_id, account_email, access_token_encrypted, refresh_token_encrypted, token_expires_at)
-SELECT id, 0, 'demo@qupo.cl', 'simulado', 'simulado', now() + INTERVAL '180 days'
+SELECT id, 0, 'demo@qpo.cl', 'simulado', 'simulado', now() + INTERVAL '180 days'
 FROM professionals WHERE slug = 'estudio-ejemplo';
 
 /* ---------- Recordatorios programados de las citas futuras ---------- */

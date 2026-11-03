@@ -1,4 +1,4 @@
-// Qupo · Política de reserva del profesional
+// Qpo · Política de reserva del profesional
 import { policy as policyApi } from '../api.js';
 import { getSession, setupProfessionalPage } from '../session.js';
 import { formatMoney, policyLines, showFieldErrors, showApiError, setBusy, formatLead, describeReminders, minLeadHours, publicUrl } from '../ui.js';

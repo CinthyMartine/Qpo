@@ -1,4 +1,4 @@
-// Qupo · Inicio de sesión del profesional
+// Qpo · Inicio de sesión del profesional
 import { auth } from '../api.js';
 import { isEmail, showFieldErrors, showApiError, setBusy, setupPasswordToggles } from '../ui.js';
 

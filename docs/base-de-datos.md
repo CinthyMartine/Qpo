@@ -1,4 +1,4 @@
-# Qupo · Modelo de la base de datos
+# Qpo · Modelo de la base de datos
 
 Base de datos: **PostgreSQL 14 o superior**. El esquema está en [`db/schema.sql`](../db/schema.sql) y los datos de prueba en [`db/seed.sql`](../db/seed.sql).
 
@@ -143,7 +143,7 @@ erDiagram
 
 | Qué | Valor |
 |---|---|
-| Cuenta | `demo@qupo.cl` / `demo1234` · enlace `estudio-ejemplo` |
+| Cuenta | `demo@qpo.cl` / `demo1234` · enlace `estudio-ejemplo` |
 | Meses | El actual y el siguiente abiertos; el subsiguiente, solo para reagendar |
 | Citas | 10, de todos los estados. Ana (RUT `11111111-1`) tiene historial con inasistencia y cancelación tardía |
 | Enlaces de cliente | `cita.html?t=demo-diego`, `demo-joaquin`, `demo-pablo` |

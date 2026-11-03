@@ -1,4 +1,4 @@
-// Qupo · Conexión con PostgreSQL
+// Qpo · Conexión con PostgreSQL
 // Un solo "pool" de conexiones para todo el servidor: cada consulta toma una
 // conexión libre y la devuelve al terminar. Las rutas lo usan así:
 //   const db = require('../db/pool');

@@ -1,4 +1,4 @@
-// Qupo · Imágenes subidas por los usuarios
+// Qpo · Imágenes subidas por los usuarios
 // Se guardan en la carpeta uploads/, FUERA de public/: no se pueden abrir con una
 // dirección cualquiera, solo a través de las rutas que deciden quién puede verlas.
 const crypto = require('crypto');

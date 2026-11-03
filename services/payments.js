@@ -1,6 +1,6 @@
-// Qupo · Resultado de los pagos de abonos (docs/api.md, sección 7)
+// Qpo · Resultado de los pagos de abonos (docs/api.md, sección 7)
 // Hoy lo llama la pasarela SIMULADA (/dev/pasarela.html). Cuando se integre Mercado Pago,
-// su webhook llamará a esta misma función: el resto de Qupo no cambia.
+// su webhook llamará a esta misma función: el resto de Qpo no cambia.
 const db = require('../db/pool');
 const bookings = require('./bookings');
 const notifications = require('./notifications');

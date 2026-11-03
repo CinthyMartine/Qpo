@@ -1,4 +1,4 @@
-// Qupo · Datos del profesional que entrega la API
+// Qpo · Datos del profesional que entrega la API
 const db = require('../db/pool');
 
 // Lo que la API muestra del profesional (nunca el hash de la contraseña)

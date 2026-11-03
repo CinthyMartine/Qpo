@@ -1,5 +1,5 @@
 /* =========================================================
-   Qupo · Landing
+   Qpo · Landing
    ========================================================= */
 
 @media (prefers-reduced-motion: no-preference) {
@@ -200,7 +200,7 @@ section[id] {
   background: var(--color-paper);
 }
 
-.compare__card--qupo {
+.compare__card--qpo {
   border-color: var(--color-accent);
   background: var(--color-accent-soft);
 }

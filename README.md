@@ -1,4 +1,4 @@
-# Qupo · Especificación del proyecto
+# Qpo · Especificación del proyecto
 
 Última actualización: 25 de octubre de 2026.
 
@@ -6,7 +6,7 @@
 
 ## 1. Resumen
 
-Qupo es una aplicación web para profesionales y emprendedores que cotizan y coordinan por Instagram y WhatsApp. El cliente elige una hora en un calendario, paga un abono (si el profesional lo exige) y el profesional confirma. El sistema avisa por correo y WhatsApp que la hora fue confirmada y permite agregar la cita a Google Calendar.
+Qpo es una aplicación web para profesionales y emprendedores que cotizan y coordinan por Instagram y WhatsApp. El cliente elige una hora en un calendario, paga un abono (si el profesional lo exige) y el profesional confirma. El sistema avisa por correo y WhatsApp que la hora fue confirmada y permite agregar la cita a Google Calendar.
 
 Cuando la cita está cerca, envía un recordatorio por WhatsApp y correo, y el cliente puede confirmar asistencia, cancelar o reagendar desde el mismo mensaje. Cada profesional define sus propias reglas de abono, plazos y reagendamiento.
 
@@ -54,7 +54,7 @@ La cotización y el acuerdo de precio siguen en Instagram o WhatsApp, porque cad
 3. Elige una hora. La hora queda bloqueada 10 minutos mientras completa la reserva, con una cuenta regresiva visible. Si el tiempo se acaba, la hora se libera y puede elegir otra.
 4. Completa el formulario: nombre, RUT, usuario de Instagram, WhatsApp, correo y un campo de texto libre con el detalle del servicio. El profesional define el texto guía (por ejemplo, para un tatuaje: descripción, zona, tamaño e imagen de referencia; para una peluquería: servicio, estilo, tintura). Puede adjuntar una imagen opcional.
 5. Lee y acepta la política del profesional, que incluye el registro de su asistencia y, si hay abono, que este se descuenta del precio total acordado.
-6. Si el profesional exige abono, ve el monto (no editable) y lo paga en la pasarela. Al terminar, la pasarela lo devuelve a Qupo, que muestra si el pago fue aprobado, rechazado o sigue pendiente, junto con un código de reserva. Si no hay abono, este paso se omite.
+6. Si el profesional exige abono, ve el monto (no editable) y lo paga en la pasarela. Al terminar, la pasarela lo devuelve a Qpo, que muestra si el pago fue aprobado, rechazado o sigue pendiente, junto con un código de reserva. Si no hay abono, este paso se omite.
 7. La reserva queda en espera de confirmación.
 8. El profesional confirma o rechaza desde su panel. Si rechaza, o si no confirma dentro de su plazo, la reserva se anula y el abono se devuelve automáticamente.
 9. Al confirmarse, el cliente recibe la confirmación por WhatsApp y correo, con un botón "Agregar a Google Calendar".
@@ -312,8 +312,8 @@ Requisitos: Node.js 20 o superior y PostgreSQL 14 o superior.
    ```
 5. Abrir:
    - `http://localhost:3000`: la página de inicio.
-   - `http://localhost:3000/profesional/login.html`: el área del profesional (cuenta de prueba `demo@qupo.cl` / `demo1234`).
+   - `http://localhost:3000/profesional/login.html`: el área del profesional (cuenta de prueba `demo@qpo.cl` / `demo1234`).
    - `http://localhost:3000/estudio-ejemplo`: la página de reservas de la cuenta de prueba.
-   - `http://localhost:3000/dev/notificaciones.html`: los avisos que Qupo habría enviado.
+   - `http://localhost:3000/dev/notificaciones.html`: los avisos que Qpo habría enviado.
 
 Para volver a los datos de prueba, ejecutar de nuevo `schema.sql` y `seed.sql`.

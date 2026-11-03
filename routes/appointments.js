@@ -1,4 +1,4 @@
-// Qupo · Citas del panel y acciones del profesional (docs/api.md, secciones 4.4 y 4.5)
+// Qpo · Citas del panel y acciones del profesional (docs/api.md, secciones 4.4 y 4.5)
 const express = require('express');
 const path = require('path');
 const db = require('../db/pool');

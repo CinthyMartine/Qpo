@@ -1,4 +1,4 @@
-// Qupo · Registro del profesional
+// Qpo · Registro del profesional
 import { auth } from '../api.js';
 import { isEmail, slugify, showFieldErrors, showApiError, setBusy, setupPasswordToggles, publicUrl } from '../ui.js';
 
@@ -12,7 +12,7 @@ const formError = $('form-error');
 
 // Palabras que chocan con rutas del sitio (docs/api.md, sección 3).
 // El servidor también las rechaza; aquí solo se avisa antes de enviar.
-const RESERVED_SLUGS = ['api', 'admin', 'qupo', 'profesional', 'css', 'js', 'img', 'cita', 'reservar', 'index', 'design-system'];
+const RESERVED_SLUGS = ['api', 'admin', 'qupo', 'qpo', 'profesional', 'css', 'js', 'img', 'cita', 'reservar', 'index', 'design-system'];
 
 let slugEdited = false;
 

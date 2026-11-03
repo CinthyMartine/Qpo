@@ -1,4 +1,4 @@
-// Qupo · Rutas solo para desarrollo (no existen en producción)
+// Qpo · Rutas solo para desarrollo (no existen en producción)
 // Las usa el simulador de notificaciones: /dev/notificaciones.html
 const express = require('express');
 const db = require('../db/pool');
@@ -36,7 +36,7 @@ router.post('/notifications/test', async (req, res) => {
     type: 'test',
     channel: req.body?.channel === 'whatsapp' ? 'whatsapp' : 'email',
     to: req.body?.channel === 'whatsapp' ? '+56900000000' : professional.email,
-    subject: 'Mensaje de prueba de Qupo',
+    subject: 'Mensaje de prueba de Qpo',
     body: `Hola ${professional.business_name}:\n\nEste es un mensaje de prueba del simulador de notificaciones.`,
     links: [{ label: 'Ir al panel', url: notifications.appUrl('/profesional/panel.html') }],
   });

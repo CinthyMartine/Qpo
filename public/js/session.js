@@ -1,4 +1,4 @@
-// Qupo · Sesión del profesional
+// Qpo · Sesión del profesional
 // Se usa en las pantallas del área del profesional (panel, política y disponibilidad):
 // revisa la sesión, muestra el nombre del negocio, avisa lo que falta configurar
 // y maneja el botón "Cerrar sesión".

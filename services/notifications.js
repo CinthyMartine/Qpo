@@ -1,4 +1,4 @@
-// Qupo · Envío de avisos (correo y WhatsApp)
+// Qpo · Envío de avisos (correo y WhatsApp)
 // Por ahora todo es SIMULADO: el aviso se guarda en la tabla notifications
 // y se puede ver en http://localhost:3000/dev/notificaciones.html
 // Cuando se integre el envío real, solo cambia este archivo.
@@ -6,7 +6,7 @@ const db = require('../db/pool');
 
 const CHANNELS = ['email', 'whatsapp'];
 
-// Arma un enlace absoluto a una página de Qupo, ej. appUrl('/cita.html?t=abc')
+// Arma un enlace absoluto a una página de Qpo, ej. appUrl('/cita.html?t=abc')
 function appUrl(path) {
   const base = process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`;
   return new URL(path, base).toString();

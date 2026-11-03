@@ -1,4 +1,4 @@
-// Qupo · Disponibilidad del profesional
+// Qpo · Disponibilidad del profesional
 import { availability as availabilityApi } from '../api.js';
 import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey, buildSlots, timeToMinutes } from '../calendar.js';
 import { formatDuration, setBusy } from '../ui.js';

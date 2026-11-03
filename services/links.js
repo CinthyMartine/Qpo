@@ -1,4 +1,4 @@
-// Qupo · Enlaces únicos del cliente (cita.html?t=...) (docs/api.md, sección 6)
+// Qpo · Enlaces únicos del cliente (cita.html?t=...) (docs/api.md, sección 6)
 // Cada mensaje al cliente (confirmación, recordatorio, reagendamiento) lleva un enlace NUEVO.
 // En la base se guarda solo el hash del token; el token solo viaja dentro del mensaje.
 const db = require('../db/pool');

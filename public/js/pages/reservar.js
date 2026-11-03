@@ -1,4 +1,4 @@
-// Qupo · Página pública de reservas
+// Qpo · Página pública de reservas
 import { booking } from '../api.js';
 import { WEEKDAYS, buildMonth, monthName, weekdayName, formatLong, toKey, fromKey, nowInChile } from '../calendar.js';
 import { formatMoney, formatLead, normalizeWhatsapp, normalizeRut, formatRut, isEmail, renderSummary, policyLines, showApiError, setBusy } from '../ui.js';
@@ -26,7 +26,7 @@ function el(tag, className, text) {
 }
 
 /* ---------- Enlace del profesional ---------- */
-// La dirección pública será qupo.cl/{slug}.
+// La dirección pública será qpo.cl/{slug}.
 // Mientras el servidor no tenga esa ruta, la página se abre con reservar.html?slug=...
 function readSlug() {
   const fromQuery = new URLSearchParams(window.location.search).get('slug');
@@ -415,7 +415,7 @@ async function init() {
     return;
   }
 
-  document.title = `Reserva con ${professional.businessName} · Qupo`;
+  document.title = `Reserva con ${professional.businessName} · Qpo`;
   renderProfessional();
     const leadText = professional.minLeadHours
     ? ` Se muestran las horas que empiezan al menos ${formatLead(professional.minLeadHours)} después de ahora, para que el profesional alcance a confirmar tu reserva.`

@@ -1,4 +1,4 @@
-// Qupo · Página de la cita (enlace único del recordatorio)
+// Qpo · Página de la cita (enlace único del recordatorio)
 import { links } from '../api.js';
 import { formatLong, toChileDate, fromKey, googleCalendarUrl } from '../calendar.js';
 import { formatMoney, renderSummary, setBusy } from '../ui.js';
@@ -127,7 +127,7 @@ function calendarLink() {
     start: startDate(),
     durationMinutes: appointment.durationMinutes,
     location: professional.address,
-    details: 'Reserva hecha con Qupo.',
+    details: 'Reserva hecha con Qpo.',
   });
   return link;
 }

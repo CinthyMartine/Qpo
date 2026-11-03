@@ -1,4 +1,4 @@
-// Qupo · Tareas automáticas (docs/api.md, sección 7)
+// Qpo · Tareas automáticas (docs/api.md, sección 7)
 // Cada minuto revisa qué hay que hacer y lo hace. No guarda una lista de "tareas por hacer":
 // todo se calcula desde los datos (fechas de las citas y avisos ya enviados). Así:
 //   - si el servidor se reinicia, no se pierde nada: la próxima revisión lo encuentra;

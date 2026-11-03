@@ -1,4 +1,4 @@
-// Qupo · Reglas de las reservas (las usan las rutas públicas y, en el paso 18, los enlaces del cliente)
+// Qpo · Reglas de las reservas (las usan las rutas públicas y, en el paso 18, los enlaces del cliente)
 const db = require('../db/pool');
 const notifications = require('./notifications');
 const messages = require('./messages');

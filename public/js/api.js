@@ -1,4 +1,4 @@
-// Qupo · Comunicación con el backend
+// Qpo · Comunicación con el backend
 // Con USE_MOCK = false (lo normal), las pantallas usan el servidor real (/api).
 // Con USE_MOCK = true, usan mock-api.js: datos de prueba guardados en el navegador,
 // útil para mostrar las pantallas sin servidor ni base de datos.

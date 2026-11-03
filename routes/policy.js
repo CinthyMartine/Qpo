@@ -1,4 +1,4 @@
-// Qupo · Política de reserva (docs/api.md, secciones 2, 4.1 y 4.3)
+// Qpo · Política de reserva (docs/api.md, secciones 2, 4.1 y 4.3)
 const express = require('express');
 const db = require('../db/pool');
 const requireAuth = require('../middleware/requireAuth');

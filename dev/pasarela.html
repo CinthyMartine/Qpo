@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pasarela simulada · Qupo</title>
+  <title>Pasarela simulada · Qpo</title>
   <meta name="robots" content="noindex">
 
   <link rel="stylesheet" href="/css/variables.css">
@@ -52,7 +52,7 @@
             const data = await response.json().catch(() => null);
             throw new Error(data?.error?.message || 'No se pudo simular el pago.');
           }
-          // Igual que la pasarela real: vuelve a Qupo con el código de la reserva
+          // Igual que la pasarela real: vuelve a Qpo con el código de la reserva
           window.location.replace(`/pago.html?r=${encodeURIComponent(reference)}`);
         } catch (problem) {
           error.textContent = problem.message;

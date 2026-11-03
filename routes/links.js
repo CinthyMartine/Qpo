@@ -1,4 +1,4 @@
-// Qupo · Enlaces únicos del cliente: cita.html?t=... (docs/api.md, sección 6). No requieren sesión.
+// Qpo · Enlaces únicos del cliente: cita.html?t=... (docs/api.md, sección 6). No requieren sesión.
 // El token del enlace ES el permiso: quien lo tiene puede ver y cambiar esa cita (y solo esa).
 const express = require('express');
 const db = require('../db/pool');

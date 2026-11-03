@@ -17,7 +17,7 @@ export function googleCalendarUrl({ title, start, durationMinutes, location, det
   });
   return `https://calendar.google.com/calendar/render?${params}`;
 }
-// Qupo · Utilidades de calendario y fechas
+// Qpo · Utilidades de calendario y fechas
 const LOCALE = 'es-CL';
 
 export const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];

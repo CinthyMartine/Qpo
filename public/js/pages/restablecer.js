@@ -1,4 +1,4 @@
-// Qupo · Crear una contraseña nueva (enlace del correo de recuperación)
+// Qpo · Crear una contraseña nueva (enlace del correo de recuperación)
 import { auth } from '../api.js';
 import { showFieldErrors, showApiError, setBusy, setupPasswordToggles } from '../ui.js';
 
