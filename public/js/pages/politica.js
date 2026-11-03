@@ -1,7 +1,7 @@
 // Qupo · Política de reserva del profesional
 import { policy as policyApi } from '../api.js';
 import { getSession, setupProfessionalPage } from '../session.js';
-import { formatMoney, policyLines, showFieldErrors, showApiError, setBusy, formatLead, describeReminders, minLeadHours } from '../ui.js';
+import { formatMoney, policyLines, showFieldErrors, showApiError, setBusy, formatLead, describeReminders, minLeadHours, publicUrl } from '../ui.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('policy-form');
@@ -305,9 +305,10 @@ function showPublished(published) {
 }
 
 function showPublishCard({ justSaved = false } = {}) {
-  $('publish-link').textContent = `qupo.cl/${slug}`;
-  // Mientras no exista la ruta qupo.cl/{slug} en el servidor, la página se abre con ?slug=
-  $('view-page').href = `/reservar.html?slug=${encodeURIComponent(slug)}`;
+  // El texto, "Copiar enlace" y "Ver mi página" usan la misma dirección
+  const url = publicUrl(slug);
+  $('publish-link').textContent = url;
+  $('view-page').href = url;
 
   const card = $('publish-card');
   card.hidden = false;
@@ -381,7 +382,7 @@ form.addEventListener('submit', async (event) => {
 $('copy-link').addEventListener('click', async (event) => {
   const button = event.currentTarget;
   try {
-    await navigator.clipboard.writeText(`https://qupo.cl/${slug}`);
+    await navigator.clipboard.writeText(publicUrl(slug));
     button.textContent = 'Copiado';
   } catch {
     button.textContent = 'No se pudo copiar';

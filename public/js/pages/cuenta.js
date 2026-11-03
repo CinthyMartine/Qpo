@@ -1,6 +1,6 @@
 // Qupo · Mi cuenta del profesional
 import { account } from '../api.js';
-import { isEmail, showFieldErrors, showApiError, setBusy, setupPasswordToggles } from '../ui.js';
+import { isEmail, showFieldErrors, showApiError, setBusy, setupPasswordToggles, publicUrl } from '../ui.js';
 import { setupProfessionalPage } from '../session.js';
 
 setupPasswordToggles();
@@ -45,7 +45,7 @@ function fillAccount({ professional, mercadoPago }) {
   emailForm.elements.email.value = professional.email;
 
   slug = professional.slug;
-  $('public-link').textContent = `qupo.cl/${slug}`;
+    $('public-link').textContent = publicUrl(slug);
 
   if (mercadoPago) renderMercadoPago(mercadoPago);
 }
@@ -103,7 +103,7 @@ businessForm.addEventListener('submit', async (event) => {
 $('copy-link').addEventListener('click', async (event) => {
   const button = event.currentTarget;
   try {
-    await navigator.clipboard.writeText(`https://qupo.cl/${slug}`);
+    await navigator.clipboard.writeText(publicUrl(slug));
     button.textContent = 'Copiado';
   } catch {
     button.textContent = 'No se pudo copiar';

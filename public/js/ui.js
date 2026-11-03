@@ -203,3 +203,9 @@ export function formatRut(rut) {
   const [body, digit] = rut.split('-');
   return `${Number(body).toLocaleString('es-CL')}-${digit}`;
 }
+
+// Enlace público de reservas de un profesional, ej. http://localhost:3000/cinthytattoo
+// Usa la dirección donde está abierta la app: hoy localhost, con dominio será el dominio.
+export function publicUrl(slug) {
+  return `${window.location.origin}/${slug}`;
+}
