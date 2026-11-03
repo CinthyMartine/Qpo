@@ -1,10 +1,11 @@
 // Qupo · Registro del profesional
 import { auth } from '../api.js';
-import { isEmail, slugify, showFieldErrors, showApiError, setBusy, setupPasswordToggles } from '../ui.js';
+import { isEmail, slugify, showFieldErrors, showApiError, setBusy, setupPasswordToggles, publicUrl } from '../ui.js';
 
 setupPasswordToggles();
 
 const $ = (id) => document.getElementById(id);
+$('slug-base').textContent = publicUrl('');
 const form = $('register-form');
 const slugInput = form.elements.slug;
 const formError = $('form-error');
