@@ -13,9 +13,9 @@ const router = express.Router();
 // GET /api/dev/notifications → los últimos 500 avisos, con los datos de su cita
 router.get('/notifications', async (req, res) => {
   const { rows } = await db.query(`
-    SELECT n.id, n.type, n.channel, n.recipient, n.subject, n.body, n.links, n.status, n.created_at,
-           a.id AS appointment_id, a.reference, a.customer_full_name, a.starts_at,
-           p.business_name
+    SELECT n.id, n.type, n.channel, n.recipient, n.subject, n.body, n.links, n.status, n.error, n.created_at,
+          a.id AS appointment_id, a.reference, a.customer_full_name, a.starts_at,
+          p.business_name
     FROM notifications n
     JOIN professionals p ON p.id = n.professional_id
     LEFT JOIN appointments a ON a.id = n.appointment_id

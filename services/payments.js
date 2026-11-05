@@ -3,7 +3,6 @@
 // su webhook llamará a esta misma función: el resto de Qpo no cambia.
 const db = require('../db/pool');
 const bookings = require('./bookings');
-const notifications = require('./notifications');
 const messages = require('./messages');
 const { HttpError } = require('../utils/http-error');
 
@@ -74,15 +73,8 @@ async function applyPaymentResult(reference, result, { paymentId = null } = {}) 
         [row.id, paymentId, LATE_PAYMENT_REASON]
       );
       const a = await bookings.loadForMessages(row.id, client);
-      await notifications.send({
-        professionalId: a.professional_id,
-        appointmentId: a.id,
-        type: 'refund',
-        channel: a.customer_channel,
-        to: a.customer_channel === 'email' ? a.customer_email : a.customer_whatsapp,
-        ...messages.depositRefunded(a, LATE_PAYMENT_REASON),
-        idempotencyKey: `refund:${a.id}`,
-      }, client);
+            await bookings.notifyCustomer(a, 'refund', messages.depositRefunded(a, LATE_PAYMENT_REASON),
+        `refund:${a.id}`, client);
       return { status: row.status, refunded: true };
     }
 
