@@ -96,16 +96,23 @@ function requireCanReschedule(row) {
 }
 
 /**
- * Turnos para reagendar: desde mañana hasta que vence el plazo, que se cuenta desde la
- * fecha ORIGINAL de la cita (rescheduleDays de la política que aceptó el cliente).
+ * Turnos para reagendar:
+ *   - Desde: mañana, y al menos cancelLimitHours desde ahora (el límite para cancelar o
+ *     reagendar de la política). Así la cita nueva siempre queda dentro del plazo para cambios.
+ *   - Hasta: que vence el plazo, que se cuenta desde la fecha ORIGINAL de la cita
+ *     (rescheduleDays de la política que aceptó el cliente).
  * Incluye los meses abiertos y los "solo para reagendar".
  */
 async function rescheduleSlots(row, client, { date = null, time = null } = {}) {
   const { rows } = await client.query(
-    `SELECT ((now() AT TIME ZONE 'America/Santiago')::date + 1)::timestamp AT TIME ZONE 'America/Santiago' AS from_ts,
+        `SELECT GREATEST(
+              ((now() AT TIME ZONE 'America/Santiago')::date + 1)::timestamp AT TIME ZONE 'America/Santiago',
+              now() + make_interval(hours => $4::int)
+            ) AS from_ts,
             to_char((coalesce($1::timestamptz, $2::timestamptz) AT TIME ZONE 'America/Santiago')::date
                     + $3::int, 'YYYY-MM-DD') AS until`,
-    [row.original_starts_at, row.starts_at, Number(row.policy_snapshot.rescheduleDays) || 0]
+    [row.original_starts_at, row.starts_at, Number(row.policy_snapshot.rescheduleDays) || 0,
+      Number(row.policy_snapshot.cancelLimitHours) || 0]
   );
   const { from_ts: from, until } = rows[0];
   const professional = { id: row.professional_id, slot_minutes: row.slot_minutes };
