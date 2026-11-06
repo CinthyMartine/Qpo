@@ -24,17 +24,21 @@ async function useAllLinks(appointmentId, client = db) {
   );
 }
 
-// Botones del cliente: un enlace único por cada opción (docs/especificacion.md, sección 6.7).
-// "Reagendar" solo aparece si le quedan reagendamientos y aún no pasa el límite para cambios.
-// Devuelve la lista lista para usar en "links" de un mensaje.
-async function createActionLinks(a, purpose, client = db) {
+// ¿Puede reagendar? Le quedan reagendamientos y aún no pasa el límite para cambios
+// (la hora de la cita menos cancelLimitHours de la política). docs/especificacion.md, sección 6.7.
+function canReschedule(a, now = new Date()) {
   const limitHours = Number(a.policy_snapshot.cancelLimitHours) || 0;
   const changeDeadline = new Date(new Date(a.starts_at).getTime() - limitHours * 3600 * 1000);
-  const canReschedule = a.reschedules_left > 0 && new Date() <= changeDeadline;
+  return a.reschedules_left > 0 && now <= changeDeadline;
+}
 
+// Botones del cliente: un enlace único por cada opción (docs/especificacion.md, sección 6.7).
+// "Reagendar" solo aparece si canReschedule(a) lo permite.
+// Devuelve la lista lista para usar en "links" de un mensaje.
+async function createActionLinks(a, purpose, client = db) {
   const actions = [
     ['Asistiré', 'asistir'],
-    ...(canReschedule ? [['Reagendar', 'reagendar']] : []),
+    ...(canReschedule(a) ? [['Reagendar', 'reagendar']] : []),
     ['Cancelar', 'cancelar'],
   ];
 
@@ -46,4 +50,4 @@ async function createActionLinks(a, purpose, client = db) {
   return links;
 }
 
-module.exports = { createLink, createActionLinks, useAllLinks };
+module.exports = { createLink, createActionLinks, canReschedule, useAllLinks };
