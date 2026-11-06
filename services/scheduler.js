@@ -8,6 +8,7 @@ const cron = require('node-cron');
 const db = require('../db/pool');
 const bookings = require('./bookings');
 const messages = require('./messages');
+const payments = require('./payments');
 const notifications = require('./notifications');
 const { createActionLinks } = require('./links');
 
@@ -134,6 +135,7 @@ async function runAll() {
     const tasks = {
     releaseExpired, rejectUnconfirmed, sendReminders, sendFollowups, sendCloseReminders,
     deliverEmails: notifications.deliverPending, // correos que quedaron pendientes
+    checkPayments: payments.checkPendingPayments, // "Qpo pregunta" a Mercado Pago
   };
   const summary = {};
   for (const [name, task] of Object.entries(tasks)) {

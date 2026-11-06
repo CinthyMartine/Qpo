@@ -5,6 +5,7 @@ const db = require('../db/pool');
 const bookings = require('./bookings');
 const messages = require('./messages');
 const { HttpError } = require('../utils/http-error');
+const mercadopago = require('./mercadopago');
 
 const RESULTS = ['approved', 'rejected', 'pending'];
 const LATE_PAYMENT_REASON = 'El pago llegó cuando la reserva ya había vencido.';
@@ -84,4 +85,46 @@ async function applyPaymentResult(reference, result, { paymentId = null } = {}) 
   });
 }
 
-module.exports = { applyPaymentResult };
+/* =========================================================
+   "Qpo pregunta": consultar en Mercado Pago si se pagó
+   ========================================================= */
+// Mercado Pago no puede avisarle a localhost (webhook), así que Qpo le pregunta:
+//   - cuando el cliente vuelve a pago.html (checkPayment)
+//   - cada minuto, por si el cliente cerró la pestaña (checkPendingPayments)
+
+// Revisa una reserva. Si Mercado Pago dice que se pagó, aplica el resultado como siempre.
+async function checkPayment(reference) {
+  if (!mercadopago.enabled()) return;
+  const { rows } = await db.query(
+    `SELECT d.mp_preference_id AS order_id
+     FROM appointments a JOIN deposits d ON d.appointment_id = a.id
+     WHERE a.reference = $1 AND d.payment_status = 'pending' AND d.mp_preference_id IS NOT NULL`,
+    [reference]
+  );
+  if (!rows[0]) return; // no usa Mercado Pago o ya tiene un resultado final
+
+  const result = await mercadopago.getPaymentResult(rows[0].order_id);
+  if (result === 'approved') await applyPaymentResult(reference, 'approved');
+}
+
+// Revisa todos los abonos esperando pago de los últimos 2 días (tarea de cada minuto).
+// Incluye reservas ya vencidas: si pagaron tarde, applyPaymentResult devuelve el abono.
+async function checkPendingPayments() {
+  if (!mercadopago.enabled()) return 0;
+  const { rows } = await db.query(
+    `SELECT a.reference
+     FROM appointments a JOIN deposits d ON d.appointment_id = a.id
+     WHERE d.payment_status = 'pending' AND d.mp_preference_id IS NOT NULL
+       AND d.created_at > now() - interval '2 days'`
+  );
+  for (const { reference } of rows) {
+    try {
+      await checkPayment(reference);
+    } catch (error) {
+      console.error(`[mercadopago] No se pudo revisar el pago de ${reference}: ${error.message}`);
+    }
+  }
+  return rows.length;
+}
+
+module.exports = { applyPaymentResult, checkPayment, checkPendingPayments };
