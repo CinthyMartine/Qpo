@@ -17,6 +17,12 @@ const TYPE_LABELS = {
   test: 'Prueba',
 };
 const CHANNEL_LABELS = { email: 'Correo', whatsapp: 'WhatsApp' };
+  const STATUS_LABELS = {
+    sent: ['badge badge--ok', 'Enviado'],
+    pending: ['badge badge--pending', 'Enviando…'],
+    failed: ['badge badge--warn', 'Falló'],
+    simulated: ['badge', 'Simulado'],
+  };
 const NO_APPOINTMENT = 'none';
 
 const els = {
@@ -119,7 +125,10 @@ function renderMessage(n) {
     el('span', null, `${CHANNEL_LABELS[n.channel] || n.channel} → ${n.recipient}`),
     el('span', null, `· ${formatChile(n.createdAt)}`),
   );
+    const [statusClass, statusText] = STATUS_LABELS[n.status] || ['badge', n.status];
+  top.append(el('span', statusClass, statusText));
   card.append(top);
+  if (n.error) card.append(el('p', 'alert alert--warn', `Error: ${n.error}`));
 
   const content = n.channel === 'whatsapp' ? el('div', 'sim-msg__bubble') : card;
   if (n.subject) content.append(el('h3', 'sim-msg__subject', n.subject));

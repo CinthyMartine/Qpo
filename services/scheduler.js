@@ -8,6 +8,7 @@ const cron = require('node-cron');
 const db = require('../db/pool');
 const bookings = require('./bookings');
 const messages = require('./messages');
+const notifications = require('./notifications');
 const { createActionLinks } = require('./links');
 
 const CLOSE_REMINDER_DAYS = 3;   // aviso al profesional si no cierra una cita 3 días después
@@ -130,7 +131,10 @@ async function sendCloseReminders() {
  * Si una tarea falla, se anota el error y las demás siguen.
  */
 async function runAll() {
-  const tasks = { releaseExpired, rejectUnconfirmed, sendReminders, sendFollowups, sendCloseReminders };
+    const tasks = {
+    releaseExpired, rejectUnconfirmed, sendReminders, sendFollowups, sendCloseReminders,
+    deliverEmails: notifications.deliverPending, // correos que quedaron pendientes
+  };
   const summary = {};
   for (const [name, task] of Object.entries(tasks)) {
     try {

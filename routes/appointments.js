@@ -221,10 +221,6 @@ router.post('/:id/confirm', async (req, res) => {
     const actionLinks = await createActionLinks(a, 'confirmation', client);
     const message = messages.appointmentConfirmed(a, actionLinks);
     await bookings.notifyCustomer(a, 'confirmation', message, `confirmation:${a.id}`, client);
-    if (a.customer_channel !== 'email') {
-      await bookings.notifyCustomer({ ...a, customer_channel: 'email' }, 'confirmation', message,
-        `confirmation:${a.id}:email`, client);
-    }
   });
 });
 
