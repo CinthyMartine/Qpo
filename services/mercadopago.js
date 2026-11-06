@@ -19,10 +19,11 @@ async function request(method, path, body) {
   // Evita que Mercado Pago cree dos veces lo mismo si la petición se repite
   if (method !== 'GET') headers['X-Idempotency-Key'] = crypto.randomUUID();
 
-  const response = await fetch(`${API_URL}${path}`, {
+    const response = await fetch(`${API_URL}${path}`, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15000), // si Mercado Pago no responde en 15 s, se corta y se reintenta después
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -63,4 +64,17 @@ async function getPaymentResult(orderId) {
   return paid ? 'approved' : 'pending';
 }
 
-module.exports = { enabled, createCheckout, getPaymentResult };
+/**
+ * Devuelve el abono completo de una order. Si Mercado Pago responde con un error, revisa la order:
+ * si ya estaba devuelta (por ejemplo, desde el panel de Mercado Pago), se considera listo.
+ */
+async function refundOrder(orderId) {
+  try {
+    await request('POST', `/v1/orders/${encodeURIComponent(orderId)}/refund`);
+  } catch (error) {
+    const order = await request('GET', `/v1/orders/${encodeURIComponent(orderId)}`);
+    if (order.status !== 'refunded') throw error;
+  }
+}
+
+module.exports = { enabled, createCheckout, getPaymentResult, refundOrder };

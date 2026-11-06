@@ -283,6 +283,7 @@ CREATE TABLE deposits (
   mp_payment_id         BIGINT UNIQUE,                 -- llega por el webhook (evita procesarlo dos veces)
   refunded_at           TIMESTAMPTZ,
   refund_reason         TEXT,
+  mp_refunded_at        TIMESTAMPTZ,                   -- cuándo se devolvió de verdad en Mercado Pago
   created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
 

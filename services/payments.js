@@ -127,4 +127,41 @@ async function checkPendingPayments() {
   return rows.length;
 }
 
-module.exports = { applyPaymentResult, checkPayment, checkPendingPayments };
+/* =========================================================
+   Devoluciones reales en Mercado Pago
+   ========================================================= */
+// En Qpo, el abono se marca como devuelto (deposits.status = 'refunded') en varios lugares:
+// al rechazar una reserva, si no se confirma a tiempo, si se paga tarde, al cancelar el profesional
+// o al devolverlo desde el panel. Esta tarea (cada minuto) hace la devolución DE VERDAD en
+// Mercado Pago para todos esos casos, y anota cuándo se hizo en mp_refunded_at.
+// Si Mercado Pago falla, se vuelve a intentar en el minuto siguiente.
+let refunding = false; // evita devolver dos veces si dos tareas se cruzan
+async function processRefunds() {
+  if (refunding || !mercadopago.enabled()) return 0;
+  refunding = true;
+  try {
+    const { rows } = await db.query(
+      `SELECT d.appointment_id, d.mp_preference_id AS order_id, a.reference
+       FROM deposits d JOIN appointments a ON a.id = d.appointment_id
+       WHERE d.status = 'refunded' AND d.payment_status = 'approved'
+         AND d.mp_preference_id IS NOT NULL AND d.mp_refunded_at IS NULL
+         AND d.refunded_at > now() - interval '30 days'
+       ORDER BY d.refunded_at LIMIT 20`
+    );
+    for (const row of rows) {
+      try {
+        await mercadopago.refundOrder(row.order_id);
+        await db.query('UPDATE deposits SET mp_refunded_at = now() WHERE appointment_id = $1',
+          [row.appointment_id]);
+        console.log(`[mercadopago] Abono devuelto en Mercado Pago: ${row.reference}`);
+      } catch (error) {
+        console.error(`[mercadopago] No se pudo devolver el abono de ${row.reference}: ${error.message}`);
+      }
+    }
+    return rows.length;
+  } finally {
+    refunding = false;
+  }
+}
+
+module.exports = { applyPaymentResult, checkPayment, checkPendingPayments, processRefunds };

@@ -136,6 +136,7 @@ async function runAll() {
     releaseExpired, rejectUnconfirmed, sendReminders, sendFollowups, sendCloseReminders,
     deliverEmails: notifications.deliverPending, // correos que quedaron pendientes
     checkPayments: payments.checkPendingPayments, // "Qpo pregunta" a Mercado Pago
+    refundPayments: payments.processRefunds,      // devoluciones reales en Mercado Pago
   };
   const summary = {};
   for (const [name, task] of Object.entries(tasks)) {
