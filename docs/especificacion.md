@@ -249,11 +249,11 @@ Reagendar no es un estado propio: la cita mantiene su estado, cambia de fecha y 
 | Imágenes | Carpeta uploads/ del servidor, fuera de public/ | Solo imágenes: máximo 5 MB (referencia) y 2 MB (seguimiento). |
 | Imágenes | Cloudinary, S3 u otro | Por definir, con tamaño y formatos máximos. |
 | Calendario | Enlace de Google Calendar, sin API |  |
-| Tareas programadas | Proceso periódico (node-cron) que lee una tabla de tareas pendientes | La tabla permite retomar tareas si el servidor se reinicia. |
+| Tareas programadas | node-cron cada minuto (`services/scheduler.js`) | Las tareas se calculan desde los datos: nada se pierde si el servidor se reinicia y nada se envía dos veces. |
 | Hosting | inc.cl (por confirmar soporte de Node.js y PostgreSQL) | No debe dormir la app, o las tareas programadas fallan. |
 | Control de versiones | Git y GitHub |  |
 
-**Frontend preparado para el backend.** Todas las pantallas piden y envían sus datos por un solo archivo, `api.js`, siguiendo el contrato de `docs/api.md`. Mientras no exista el servidor, las respuestas vienen de una API simulada (`mock-api.js`) que guarda los datos en el navegador, e incluye una pasarela de pago simulada. Cuando el backend esté listo, se cambia una sola línea (`USE_MOCK = false`) y las pantallas no se tocan.
+**Frontend y backend conectados.** Todas las pantallas piden y envían sus datos por un solo archivo, `api.js`, siguiendo el contrato de `docs/api.md`. Mientras se construía el servidor usaron una API simulada (`mock-api.js`); al terminarlo se cambió una sola línea (`USE_MOCK = false`) y las pantallas no se tocaron. La simulación se conserva como respaldo para mostrar las pantallas sin servidor.
 
 ## 11. Alcance, limitaciones y mejoras futuras
 
