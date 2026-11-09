@@ -18,7 +18,6 @@ erDiagram
   appointments ||--o| deposits : "abono"
   appointments ||--o{ appointment_links : "enlaces"
   appointments ||--o{ notifications : "avisos"
-  appointments ||--o{ scheduled_jobs : "tareas"
 
   professionals {
     int id PK
@@ -82,13 +81,6 @@ erDiagram
     varchar channel
     varchar status
   }
-  scheduled_jobs {
-    int id PK
-    varchar type
-    int appointment_id FK
-    timestamptz run_at
-    varchar status
-  }
 ```
 
 ## Tablas
@@ -108,7 +100,6 @@ erDiagram
 | Abonos | `deposits` | Abono de la cita y su pago en Mercado Pago (solo citas con abono). |
 | Avisos | `appointment_links` | Enlaces únicos de `cita.html` (hash del token). |
 | | `notifications` | Cada correo o WhatsApp: destinatario, asunto, texto y botones. En desarrollo quedan como `simulated`. |
-| | `scheduled_jobs` | Tareas programadas: recordatorios, vencimientos, seguimiento, etc. |
 
 ## Reglas que cumple la propia base de datos
 
@@ -118,7 +109,7 @@ erDiagram
 - **Un mes no puede ser abierto y solo para reagendar a la vez** (clave primaria de `availability_months`).
 - **RUT y WhatsApp normalizados:** `12345678-5` y `+56912345678`.
 - **Un pago de Mercado Pago se procesa una sola vez** (`mp_payment_id` único).
-- **Una tarea programada no se duplica** (`UNIQUE (type, appointment_id, run_at)`).
+- **Un aviso no se envía dos veces** (`idempotency_key` único en `notifications`).
 
 ## Decisiones
 
@@ -138,6 +129,7 @@ erDiagram
 
 - **Los tokens nunca se guardan tal cual**, solo su hash SHA-256 (enlaces) o bcrypt (contraseñas).
 - **Eliminar datos personales (Ley 21.719):** se borran nombre, RUT, WhatsApp, correo e imagen de la cita y se marca `personal_data_erased`; la cita se conserva para el historial del profesional.
+- **Las tareas programadas no tienen tabla propia.** `services/scheduler.js` las calcula cada minuto desde las fechas de las citas y los avisos ya enviados. Así no se pierden si el servidor se reinicia y se recalculan solas al reagendar.
 
 ## Datos de prueba (`seed.sql`)
 

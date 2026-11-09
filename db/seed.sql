@@ -199,12 +199,4 @@ INSERT INTO mercadopago_accounts
 SELECT id, 0, 'demo@qpo.cl', 'simulado', 'simulado', now() + INTERVAL '180 days'
 FROM professionals WHERE slug = 'estudio-ejemplo';
 
-/* ---------- Recordatorios programados de las citas futuras ---------- */
-INSERT INTO scheduled_jobs (type, appointment_id, professional_id, run_at, payload)
-SELECT 'reminder', a.id, a.professional_id, a.starts_at - make_interval(hours => r.h), jsonb_build_object('hoursBefore', r.h)
-FROM appointments a
-CROSS JOIN (VALUES (72), (24)) AS r(h)
-WHERE a.status IN ('confirmed', 'attended')
-  AND a.starts_at - make_interval(hours => r.h) > now();
-
 COMMIT;

@@ -21,6 +21,7 @@ BEGIN;
 -- Oculta los avisos "no existe, se omite" de la primera vez
 SET client_min_messages = warning;
 
+-- scheduled_jobs ya no existe, pero se sigue borrando para limpiar las bases creadas antes
 DROP TABLE IF EXISTS scheduled_jobs, notifications, appointment_links, deposits,
   appointments, slot_holds, availability_days, availability_months, weekly_template,
   availability_settings, policies, mercadopago_accounts, password_resets, sessions,
@@ -338,31 +339,5 @@ CREATE TABLE notifications (
 
   CONSTRAINT notifications_email_subject_required CHECK (channel <> 'email' OR subject IS NOT NULL)
 );
-
-
-/* =========================================================
-   9. Tareas programadas (las lee services/scheduler.js)
-   ========================================================= */
--- Se guardan aquí para no perderlas si el servidor se reinicia.
--- La clave única evita programar dos veces la misma tarea (idempotencia).
-
-CREATE TABLE scheduled_jobs (
-  id              SERIAL PRIMARY KEY,
-  type            VARCHAR(30) NOT NULL CHECK (type IN (
-                    'reminder', 'confirm_deadline', 'deposit_expiry', 'followup',
-                    'expire_unpaid', 'close_reminder', 'refresh_mp_token')),
-  appointment_id  INTEGER     REFERENCES appointments(id) ON DELETE CASCADE,
-  professional_id INTEGER     REFERENCES professionals(id) ON DELETE CASCADE,
-  run_at          TIMESTAMPTZ NOT NULL,
-  payload         JSONB       NOT NULL DEFAULT '{}',   -- ej. { "hoursBefore": 24 }
-  status          VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done', 'failed', 'cancelled')),
-  attempts        SMALLINT    NOT NULL DEFAULT 0,
-  last_error      TEXT,
-  done_at         TIMESTAMPTZ,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (type, appointment_id, run_at)
-);
-
-CREATE INDEX scheduled_jobs_due_idx ON scheduled_jobs (run_at) WHERE status = 'pending';
 
 COMMIT;

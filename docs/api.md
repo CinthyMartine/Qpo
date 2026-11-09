@@ -631,5 +631,4 @@ Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, rechazo, 
 2. **WhatsApp:** plantillas de mensajes a aprobar por Meta (confirmación, recordatorios con y sin "Reagendar", seguimiento).
 3. **Solicitud de datos personales:** cómo pide el cliente ver o eliminar sus datos (hoy la política dice que se lo pida al profesional).
 4. **Varios servicios con distinta duración:** mejora futura, fuera del MVP.
-5. **Tabla `scheduled_jobs`:** quedó sin uso (ver la decisión 15). Quitarla del esquema o usarla si se necesita otro tipo de tarea.
-6. **Abonos vencidos** (sección 7, tarea 3): con el reagendamiento actual el cliente elige la nueva hora en el momento, así que el abono no queda "esperando". Definir si hace falta.
+5. **Abonos vencidos** (sección 7, tarea 3): con el reagendamiento actual el cliente elige la nueva hora en el momento, así que el abono no queda "esperando". Definir si hace falta.
