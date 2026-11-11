@@ -4,9 +4,10 @@
   "description": "Sistema de agendamiento con abono y recordatorios para emprendedores que venden por Instagram y WhatsApp.",
   "main": "server.js",
   "scripts": {
-  "start": "node server.js",
-  "dev": "node --watch server.js"
-},
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/CinthyMartine/Qupo.git"
