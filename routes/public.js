@@ -2,6 +2,7 @@
 const express = require('express');
 const db = require('../db/pool');
 const bookings = require('../services/bookings');
+const mercadopago = require('../services/mercadopago');
 const rateLimit = require('../middleware/rateLimit');
 const { HttpError } = require('../utils/http-error');
 const { createReference } = require('../utils/tokens');
@@ -245,15 +246,36 @@ router.post(
         return { appointment, requiresDeposit: p.requires_deposit };
       });
 
-      // 6. Con abono: a la pasarela (por ahora, la simulada). Sin abono: no hay pago.
-      const { appointment } = result;
-      res.status(201).json({
-        appointmentId: appointment.id,
-        reference: appointment.reference,
-        paymentUrl: result.requiresDeposit
-          ? `/dev/pasarela.html?r=${encodeURIComponent(appointment.reference)}`
-          : null,
-      });
+     // 6. Con abono: a la pasarela. Con claves de Mercado Pago en el .env se crea el pago
+    //    real (modo pruebas); sin claves se usa la pasarela simulada. Sin abono: no hay pago.
+    const { appointment } = result;
+    let paymentUrl = null;
+    if (result.requiresDeposit) {
+      paymentUrl = `/dev/pasarela.html?r=${encodeURIComponent(appointment.reference)}`;
+      if (mercadopago.isConfigured()) {
+        try {
+          const { rows } = await db.query('SELECT amount FROM deposits WHERE appointment_id = $1', [appointment.id]);
+          const base = process.env.APP_URL || 'http://localhost:3000';
+          const preference = await mercadopago.createPreference({
+            reference: appointment.reference,
+            title: 'Abono de reserva en Qpo',
+            amount: rows[0].amount,
+            returnUrl: new URL(`/pago.html?r=${encodeURIComponent(appointment.reference)}`, base).toString(),
+            notificationUrl: new URL('/api/payments/webhook', base).toString(),
+          });
+          await db.query('UPDATE deposits SET mp_preference_id = $2 WHERE appointment_id = $1', [appointment.id, preference.id]);
+          paymentUrl = preference.url;
+        } catch (error) {
+          console.error(`[mercadopago] no se pudo crear el pago de la reserva ${appointment.reference}: ${error.message}`);
+          throw new HttpError(502, 'PAYMENT_UNAVAILABLE', 'No pudimos crear el pago. Inténtalo de nuevo en unos minutos.');
+        }
+      }
+    }
+    res.status(201).json({
+      appointmentId: appointment.id,
+      reference: appointment.reference,
+      paymentUrl,
+    });
     } catch (error) {
       await deleteImage(REFERENCES_FOLDER, imageName);
       throw error;
