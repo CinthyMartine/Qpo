@@ -104,7 +104,7 @@ async function checkPayment(reference) {
   if (!rows[0]) return; // no usa Mercado Pago o ya tiene un resultado final
 
   const result = await mercadopago.getPaymentResult(rows[0].order_id);
-  if (result === 'approved') await applyPaymentResult(reference, 'approved');
+  if (result !== 'pending') await applyPaymentResult(reference, result);
 }
 
 // Revisa todos los abonos esperando pago de los últimos 2 días (tarea de cada minuto).

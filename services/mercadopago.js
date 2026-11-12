@@ -55,13 +55,17 @@ async function createCheckout({ reference, amount, title }) {
   return { orderId: order.id, checkoutUrl: order.checkout_url };
 }
 
-// Consulta una order. Devuelve 'approved' si el abono ya se pagó, o 'pending' si todavía no.
+// Consulta una order y la traduce a los 3 resultados de Qpo: approved, rejected o pending.
+// Un pago rechazado dentro de la order NO cuenta como rechazo: el cliente puede reintentar
+// con otra tarjeta en la misma página. Solo se rechaza si la order completa terminó mal.
 async function getPaymentResult(orderId) {
   const order = await request('GET', `/v1/orders/${encodeURIComponent(orderId)}`);
   const payments = order.transactions?.payments || [];
   const paid = order.status === 'processed'
     || payments.some((payment) => payment.status === 'processed' || payment.status_detail === 'accredited');
-  return paid ? 'approved' : 'pending';
+  if (paid) return 'approved';
+  if (['failed', 'canceled', 'expired'].includes(order.status)) return 'rejected';
+  return 'pending';
 }
 
 /**

@@ -14,12 +14,11 @@ const router = express.Router();
  * Revisa la firma del aviso (cabecera x-signature), según la documentación de Mercado Pago:
  *   manifest = "id:{data.id en minúsculas};request-id:{x-request-id};ts:{ts};"
  *   firma    = HMAC-SHA256 del manifest con la clave secreta → debe ser igual a v1
- * Si MP_WEBHOOK_SECRET no está en el .env, no se valida. Igual es seguro, porque Qpo
- * vuelve a consultar la order en Mercado Pago antes de cambiar cualquier cosa.
+ * Si MP_WEBHOOK_SECRET no está en el .env, el aviso se rechaza (no se puede comprobar quién lo envía).
  */
 function validSignature(req, dataId) {
   const secret = process.env.MP_WEBHOOK_SECRET;
-  if (!secret) return true;
+  if (!secret) return false; // sin clave secreta no se puede comprobar quién envía el aviso
 
   // "ts=1742505638683,v1=ced36ab6..." → { ts: '1742505638683', v1: 'ced36ab6...' }
   const parts = Object.fromEntries(
