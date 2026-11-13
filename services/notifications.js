@@ -3,6 +3,7 @@
 // y se puede ver en http://localhost:3000/dev/notificaciones.html
 // Cuando se integre el envío real, solo cambia este archivo.
 const db = require('../db/pool');
+const whatsapp = require('./whatsapp');
 
 const CHANNELS = ['email', 'whatsapp'];
 
@@ -36,19 +37,42 @@ async function send(message, client = db) {
   if (!CHANNELS.includes(channel)) throw new Error(`Canal de aviso no válido: ${channel}`);
   if (!to || !body) throw new Error('El aviso necesita destinatario (to) y texto (body).');
 
+    // Real si WhatsApp está configurado en .env; si no, se simula como antes
+  const realWhatsapp = channel === 'whatsapp' && whatsapp.isConfigured();
+  const status = realWhatsapp ? 'pending' : 'simulated';
+
   const { rows } = await client.query(
     `INSERT INTO notifications
        (professional_id, appointment_id, type, channel, recipient, subject, body, links,
         status, idempotency_key, sent_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'simulated', $9, now())
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      ON CONFLICT (idempotency_key) DO NOTHING
      RETURNING id, type, channel, recipient`,
-    [professionalId, appointmentId, type, channel, to, subject, body, JSON.stringify(links), idempotencyKey]
+    [professionalId, appointmentId, type, channel, to, subject, body, JSON.stringify(links),
+      status, idempotencyKey, realWhatsapp ? null : new Date()]
   );
 
   const saved = rows[0] || null;
-  if (saved) {
+  if (!saved) return null;
+
+  if (!realWhatsapp) {
     console.log(`[simulador] ${saved.channel} → ${saved.recipient} · ${saved.type} (aviso #${saved.id})`);
+    return saved;
+  }
+
+  try {
+    const providerId = await whatsapp.sendWhatsapp({ to, body, links });
+    await client.query(
+      `UPDATE notifications SET status = 'sent', provider_id = $1, sent_at = now() WHERE id = $2`,
+      [providerId, saved.id]
+    );
+    console.log(`[whatsapp] → ${to} · ${type} (aviso #${saved.id})`);
+  } catch (error) {
+    await client.query(
+      `UPDATE notifications SET status = 'failed', error = $1 WHERE id = $2`,
+      [error.message, saved.id]
+    );
+    console.error(`[whatsapp] No se pudo enviar el aviso #${saved.id}: ${error.message}`);
   }
   return saved;
 }
