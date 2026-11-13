@@ -2,10 +2,12 @@
 // Cada aviso se guarda PRIMERO en la tabla notifications (así queda el registro) y después se envía:
 //   - Correo: de verdad con Nodemailer, si MAIL_USER y MAIL_PASSWORD están en el .env.
 //     Sin esos datos, el correo queda "simulado", como antes.
-//   - WhatsApp: simulado por ahora.
+//   - WhatsApp: de verdad con WhatsApp Cloud (Meta), si WHATSAPP_TOKEN y WHATSAPP_PHONE_ID
+//     están en el .env (services/whatsapp.js). Sin esos datos, queda "simulado".
 // Todos los avisos se pueden revisar en http://localhost:3000/dev/notificaciones.html
 const nodemailer = require('nodemailer');
 const db = require('../db/pool');
+const whatsapp = require('./whatsapp');
 
 const CHANNELS = ['email', 'whatsapp'];
 
@@ -20,6 +22,11 @@ function appUrl(path) {
    ========================================================= */
 function mailEnabled() {
   return Boolean(process.env.MAIL_USER && process.env.MAIL_PASSWORD);
+}
+
+// ¿Este canal se envía de verdad? (tiene sus claves en el .env)
+function channelEnabled(channel) {
+  return channel === 'email' ? mailEnabled() : whatsapp.isConfigured();
 }
 
 // La conexión con el servidor de correo se crea una sola vez y se reutiliza
@@ -100,7 +107,7 @@ async function send(message, client = db) {
   if (!to || !body) throw new Error('El aviso necesita destinatario (to) y texto (body).');
 
   // pending = se enviará de verdad · simulated = solo queda guardado
-  const status = channel === 'email' && mailEnabled() ? 'pending' : 'simulated';
+  const status = channelEnabled(channel) ? 'pending' : 'simulated';
 
   const { rows } = await client.query(
     `INSERT INTO notifications
@@ -136,30 +143,36 @@ function deliverSoon() {
   }, 1000);
 }
 
-let running = false; // evita enviar el mismo correo dos veces si dos envíos se cruzan
+let running = false; // evita enviar el mismo aviso dos veces si dos envíos se cruzan
 async function deliverPending() {
-  if (running || !mailEnabled()) return 0;
+  const channels = CHANNELS.filter(channelEnabled); // solo los canales con claves en el .env
+  if (running || channels.length === 0) return 0;
   running = true;
   try {
     const { rows } = await db.query(
-      `SELECT id, recipient, subject, body, links FROM notifications
-       WHERE status = 'pending' AND channel = 'email'
-       ORDER BY id LIMIT 20`
+      `SELECT id, channel, recipient, subject, body, links FROM notifications
+       WHERE status = 'pending' AND channel = ANY($1)
+       ORDER BY id LIMIT 20`,
+      [channels]
     );
     for (const notification of rows) {
       try {
-        const providerId = await sendEmail(notification);
+        const providerId = notification.channel === 'email'
+          ? await sendEmail(notification)
+          : await whatsapp.sendWhatsapp({
+            to: notification.recipient, body: notification.body, links: notification.links,
+          });
         await db.query(
           "UPDATE notifications SET status = 'sent', sent_at = now(), provider_id = $2, error = NULL WHERE id = $1",
           [notification.id, providerId]
         );
-        console.log(`[correo] enviado → ${notification.recipient} (aviso #${notification.id})`);
+        console.log(`[${notification.channel}] enviado → ${notification.recipient} (aviso #${notification.id})`);
       } catch (error) {
         await db.query(
           "UPDATE notifications SET status = 'failed', error = $2 WHERE id = $1",
           [notification.id, String(error.message).slice(0, 500)]
         );
-        console.error(`[correo] falló el aviso #${notification.id}: ${error.message}`);
+        console.error(`[${notification.channel}] falló el aviso #${notification.id}: ${error.message}`);
       }
     }
     return rows.length;
