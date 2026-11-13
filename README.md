@@ -1,6 +1,6 @@
 # Qpo · Especificación del proyecto
 
-Última actualización: 25 de octubre de 2026.
+Última actualización: 13 de noviembre de 2026.
 
 *Sistema de agendamiento con abono, recordatorios automáticos y seguimiento posterior a la cita para emprendedores que venden por Instagram y WhatsApp.*
 
@@ -244,9 +244,9 @@ Reagendar no es un estado propio: la cita mantiene su estado, cambia de fecha y 
 | Frontend | HTML, CSS y JavaScript |  |
 | Backend | Node.js con Express |  |
 | Base de datos | PostgreSQL | Restricción para evitar citas superpuestas. |
-| Pagos | Flow o Mercado Pago, en ambiente de pruebas | Confirmación por webhook; devoluciones por API. |
-| WhatsApp | API de WhatsApp Business en modo de pruebas | Requiere plantillas aprobadas por Meta. |
-| Correo | Resend, SendGrid u otro | Por definir. |
+| Pagos | Mercado Pago, en ambiente de pruebas | Cobro real si `MP_ACCESS_TOKEN` está en el `.env`; si no, pasarela simulada. Confirmación por webhook (`/api/payments/webhook`). Devoluciones por API: pendiente. |
+| WhatsApp | API de WhatsApp Cloud (Meta), en modo de pruebas | Envío real si `WHATSAPP_TOKEN` y `WHATSAPP_PHONE_ID` están en el `.env`; si no, se simula (`services/whatsapp.js`). Hoy envía texto simple; para avisar fuera de las 24 h se necesitan plantillas aprobadas por Meta. |
+| Correo | Nodemailer con Gmail | Envío real si `GMAIL_USER` y `GMAIL_APP_PASSWORD` están en el `.env`; si no, se simula (`services/mailer.js`). |
 | Imágenes | Cloudinary, S3 u otro | Por definir, con tamaño y formatos máximos. |
 | Calendario | Enlace de Google Calendar, sin API |  |
 | Tareas programadas | node-cron cada minuto (`services/scheduler.js`) | Las tareas se calculan desde los datos: nada se pierde si el servidor se reinicia y nada se envía dos veces. |
@@ -279,14 +279,15 @@ Reagendar no es un estado propio: la cita mantiene su estado, cambia de fecha y 
 
 - [ ] Integrantes y responsabilidades de cada uno.
 - [ ] Modelo de cobro: si cada profesional conecta su propia cuenta de la pasarela o si el dinero pasa por una cuenta de la plataforma. Define devoluciones, comisiones y responsabilidad legal.
-- [ ] Pasarela de pago elegida (Flow o Mercado Pago) y quién asume la comisión en las devoluciones.
-- [ ] Detalles de la integración con WhatsApp y plantillas a aprobar por Meta (confirmación, recordatorios con y sin "Reagendar", seguimiento).
-- [ ] Proveedor de correo y de almacenamiento de imágenes.
+- [ ] Quién asume la comisión de Mercado Pago en las devoluciones. La pasarela elegida es Mercado Pago (modo de pruebas); las devoluciones por API todavía no están hechas.
+- [ ] Probar un pago real de prueba con credenciales de Mercado Pago (el webhook necesita una URL pública HTTPS) y conectar a cada profesional con su propia cuenta (OAuth, hoy simulado en `routes/account.js`).
+- [ ] Probar WhatsApp con un número de prueba de Meta y definir las plantillas a aprobar (confirmación, recordatorios con y sin "Reagendar", seguimiento).
+- [ ] Definir la cuenta de Gmail del proyecto (con contraseña de aplicación) para probar el envío real de correos, y el proveedor de almacenamiento de imágenes.
 - [ ] Hosting.
 - [ ] Página "Mi cuenta" para editar el nombre del negocio, el rubro y el correo.
 - [ ] Cómo pide el cliente ver o eliminar sus datos personales (hoy la política indica pedírselo al profesional).
 - [ ] Completar los 9 pasos actuales de la tatuadora y su cifra de inasistencias.
-- [ ] Estrategia de pruebas.
+- [ ] Ampliar las pruebas automáticas (hoy hay 16, se ejecutan con `npm test`): faltan pruebas de las rutas con base de datos.
 
 ## 14. Cómo ejecutar el proyecto (desarrollo)
 
@@ -317,3 +318,27 @@ Requisitos: Node.js 20 o superior y PostgreSQL 14 o superior.
    - `http://localhost:3000/dev/notificaciones.html`: los avisos que Qpo habría enviado.
 
 Para volver a los datos de prueba, ejecutar de nuevo `schema.sql` y `seed.sql`.
+
+## 15. Modos real y simulado (correo, pagos y WhatsApp)
+
+Qpo funciona sin ninguna clave externa: si faltan las variables del `.env`, los correos, los pagos y los WhatsApp se **simulan** (se guardan en la tabla `notifications` y se ven en `http://localhost:3000/dev/notificaciones.html`). Cuando las variables están completas, ese servicio pasa a funcionar de verdad.
+
+| Servicio | Variables del `.env` | Si faltan | Archivos |
+| --- | --- | --- | --- |
+| Correo (Gmail) | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Se simula | `services/mailer.js` |
+| Pagos (Mercado Pago) | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Pasarela simulada (`/dev/pasarela.html`) | `services/mercadopago.js`, `routes/payments.js` |
+| WhatsApp (Meta) | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` | Se simula | `services/whatsapp.js` |
+
+Notas:
+
+- **Gmail** no acepta la contraseña normal: hay que activar la verificación en dos pasos y crear una *contraseña de aplicación*.
+- **Mercado Pago:** usar las credenciales de prueba de la aplicación creada en Mercado Pago Developers. Para recibir el webhook en un computador local hace falta una URL pública con HTTPS (un túnel), que se escribe en `APP_URL`.
+- **WhatsApp:** en modo de pruebas solo se puede escribir a números verificados en Meta, y hoy se envía texto simple (los botones salen como enlaces al final del mensaje).
+- El archivo `.env` nunca se sube a GitHub; solo `.env.example`, que no tiene claves.
+- Cada aviso queda registrado en la tabla `notifications` con su estado: `simulated`, `sent` o `failed` (con el motivo del error).
+
+## 16. Pruebas automáticas
+
+Se ejecutan con `npm test` (en Windows PowerShell, si aparece un error por `npm.ps1`, usar `npm.cmd test`).
+
+Usan `node --test`, el ejecutor de pruebas que trae Node.js, sin instalar nada más. Están en la carpeta `test/`: reservas, validación de RUT y WhatsApp, fechas en horario de Chile y textos de la interfaz.
