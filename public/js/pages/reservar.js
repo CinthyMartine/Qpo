@@ -349,7 +349,9 @@ function renderDone() {
     ['Fecha y hora', whenText()],
     ['A nombre de', customer.fullName],
     ...(customer.rut ? [['RUT', formatRut(customer.rut)]] : []),
-    ['Avisos por', customer.channel === 'whatsapp' ? `WhatsApp (${customer.whatsapp})` : `Correo (${customer.email})`],
+    ['Avisos por', customer.channel === 'whatsapp'
+      ? `WhatsApp (${customer.whatsapp}) y correo (${customer.email})`
+      : `Correo (${customer.email})`],
     ...(requiresDeposit ? [['Abono pagado', formatMoney(deposit)]] : []),
   ]);
   $('next-steps').replaceChildren(...[

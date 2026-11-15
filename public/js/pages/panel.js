@@ -289,7 +289,7 @@ function renderItem(a) {
 
     const contact = [a.customer.rut ? `RUT ${formatRut(a.customer.rut)}` : 'Sin RUT', a.customer.whatsapp, a.customer.email];
   if (a.customer.instagram) contact.push(a.customer.instagram);
-  contact.push(`Avisos por ${a.customer.channel === 'whatsapp' ? 'WhatsApp' : 'correo'}`);
+  contact.push(`Avisos por ${a.customer.channel === 'whatsapp' ? 'WhatsApp y correo' : 'correo'}`);
 
   const body = el('div', 'appt-item__body');
   body.append(head, el('p', 'appt-item__meta', contact.join(' · ')), el('p', 'appt-item__detail', a.detail));
@@ -456,7 +456,7 @@ async function confirmAppointment(a, button) {
     const { appointment } = await appointmentsApi.confirm(a.id);
     addAppointments([appointment]);
     render();
-    showToast(`Reserva confirmada. Le avisamos a ${firstName(a)} por WhatsApp y correo.`);
+    showToast(`Reserva confirmada. Le avisamos a ${firstName(a)} por ${a.customer.channel === 'whatsapp' ? 'WhatsApp y correo' : 'correo'}.`);
   } catch (error) {
     setBusy(button, false);
     showToast(error.message);

@@ -93,7 +93,7 @@ Toda respuesta de error usa esta forma:
 - `reference`: código de la reserva que ve el cliente. Es aleatorio y no revela el `id`.
 - `customer.rut`: `null` si el cliente marcó "No tengo RUT chileno".
 - `instagram` es opcional (cadena vacía si no lo escribió).
-- `channel`: `"whatsapp"` o `"email"`.
+- `channel`: `"whatsapp"` (el cliente recibe los avisos por WhatsApp **y** por correo) o `"email"` (solo por correo). El correo es obligatorio en la reserva, así que siempre existe.
 - `referenceUrl`: dirección de la imagen de referencia, o `null`. La imagen **no** debe quedar en una carpeta pública sin control: solo el profesional dueño de la cita puede verla.
 - `paidAt`: cuándo se aprobó el pago del abono, o cuándo se hizo la reserva si no hay abono. `null` mientras está `pending_payment`.
 - `confirmDeadline`: hasta cuándo puede confirmar el profesional. Se calcula con `confirmHours` desde `paidAt`.
