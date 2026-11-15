@@ -65,7 +65,9 @@ erDiagram
     int amount
     varchar status
     varchar payment_status
+    text mp_preference_id
     bigint mp_payment_id UK
+    timestamptz mp_refunded_at
   }
   appointment_links {
     int id PK
@@ -89,7 +91,7 @@ erDiagram
 |---|---|---|
 | Profesional | `professionals` | Cuenta: nombre del negocio, rubro, correo, contraseña (bcrypt) y enlace (`slug`). |
 | | `password_resets` | Enlaces para crear una contraseña nueva (hash del token, vence en 1 hora). |
-| | `mercadopago_accounts` | Cuenta de Mercado Pago conectada por OAuth, con los tokens cifrados. |
+| | `mercadopago_accounts` | Cuenta de Mercado Pago conectada por OAuth, con los tokens cifrados. En el prototipo la conexión es simulada. |
 | Política | `policies` | Una por profesional: abono, plazos, límites, recordatorios, dirección y seguimiento. |
 | Disponibilidad | `availability_settings` | Duración única del turno. |
 | | `weekly_template` | Horario base por día de la semana (1 = lunes … 7 = domingo). |
@@ -97,9 +99,9 @@ erDiagram
 | | `availability_days` | Días abiertos con su horario. Los turnos no se guardan: se calculan. |
 | Reservas | `slot_holds` | Bloqueos de 10 minutos mientras el cliente reserva. |
 | | `appointments` | Citas, con los datos del cliente y una copia de la política vigente al reservar. |
-| Abonos | `deposits` | Abono de la cita y su pago en Mercado Pago (solo citas con abono). |
+| Abonos | `deposits` | Abono de la cita y su pago en Mercado Pago (solo citas con abono). `mp_preference_id` guarda el número de la *order* de Mercado Pago y `mp_refunded_at`, cuándo se hizo la devolución real. |
 | Avisos | `appointment_links` | Enlaces únicos de `cita.html` (hash del token). |
-| | `notifications` | Cada correo o WhatsApp: destinatario, asunto, texto y botones. En desarrollo quedan como `simulated`. |
+| | `notifications` | Cada correo o WhatsApp: destinatario, asunto, texto, botones y estado: `pending` (por enviar), `sent` (con el id del proveedor), `failed` (con el motivo) o `simulated` (sin claves en `.env`). |
 
 ## Reglas que cumple la propia base de datos
 
