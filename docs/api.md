@@ -139,6 +139,8 @@ Toda respuesta de error usa esta forma:
   "deposit": 15000,
   "reschedules": 1,
   "rescheduleDays": 14,
+  "rescheduleFrom": "after",
+  "rescheduleBeforeDays": null,
   "cancelLimitHours": 24,
   "confirmHours": 24,
   "reminders": [72, 24],
@@ -162,6 +164,8 @@ Toda respuesta de error usa esta forma:
 | `deposit` | Si `requiresDeposit` es `true`: entero entre 1.000 y 500.000. Se descuenta del precio total acordado. |
 | `reschedules` | Obligatorio, entero de 0 a 3. |
 | `rescheduleDays` | 7, 14 o 30. Obligatorio si `reschedules > 0`. Se cuenta desde la **fecha de la cita original**. Con abono, es también su vigencia. |
+| `rescheduleFrom` | Desde cuándo puede ser la nueva hora: `"any"` (desde mañana; valor por defecto), `"before"` (hasta `rescheduleBeforeDays` días antes de la cita original) o `"after"` (desde el día siguiente a la cita original). |
+| `rescheduleBeforeDays` | 1, 2, 3, 4, 5 o 7. Obligatorio si `rescheduleFrom` es `"before"`; si no, `null`. |
 | `cancelLimitHours` | Obligatorio: 12, 24, 48 o 72 horas antes de la cita. Después de ese límite ya no se puede reagendar, y una cancelación del cliente queda como **tardía**. |
 | `confirmHours` | Obligatorio: 1, 2, 3, 6, 12 o 24. **Nunca más de 24.** |
 | `reminders` | Lista de 1 a 3 valores distintos, en horas antes de la cita: 1, 2, 3, 6, 12, 24, 48, 72 o 168. Un recordatorio que llega después de `cancelLimitHours` solo ofrece "Asistiré" y "Cancelar". |
@@ -389,6 +393,8 @@ La dirección pública es `https://qpo.cl/{slug}`: el servidor entrega `reservar
     "deposit": 15000,
     "reschedules": 1,
     "rescheduleDays": 14,
+    "rescheduleFrom": "after",
+    "rescheduleBeforeDays": null,
     "cancelLimitHours": 24,
     "confirmHours": 24,
     "reminders": [72, 24],
@@ -522,7 +528,8 @@ Reglas del servidor:
 - Cada mensaje nuevo (por ejemplo, el siguiente recordatorio) genera un token nuevo.
 - **Reagendar:**
   - No hay nuevo pago y solo se permite antes de `changeDeadline`.
-  - Se ofrecen horas desde mañana hasta que venza el plazo (`rescheduleDays` contado desde la **fecha de la cita original**, aunque ya se haya reagendado antes), en los días de `months` **y** de `rescheduleOnlyMonths`.
+  - Se ofrecen horas hasta que venza el plazo (`rescheduleDays` contado desde la **fecha de la cita original**, aunque ya se haya reagendado antes), en los días de `months` **y** de `rescheduleOnlyMonths`.
+  - El inicio depende de `rescheduleFrom` de la política que aceptó el cliente: `"any"`, desde mañana; `"before"`, desde `rescheduleBeforeDays` días antes de la cita original; `"after"`, desde el día siguiente a la cita original. Nunca antes de mañana ni dentro del límite para cancelar o reagendar. Las citas creadas antes de este ajuste se tratan como `"any"`.
   - Guarda la fecha original, suma `reschedulesUsed`, resta `reschedulesLeft`, deja el estado en `confirmed` y avisa al profesional.
 - **Cancelar:**
   - El abono se pierde. La pantalla advierte de esto antes de confirmar.

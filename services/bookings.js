@@ -19,6 +19,7 @@ async function findPublished(slug, client = db) {
   const { rows } = await client.query(
     `SELECT p.id, p.business_name, p.service, p.email, p.slug,
             pol.requires_deposit, pol.deposit_amount, pol.reschedules, pol.reschedule_days,
+            pol.reschedule_from, pol.reschedule_before_days,
             pol.cancel_limit_hours, pol.confirm_hours, pol.reminders, pol.address,
             pol.instructions, pol.form_guide,
             coalesce(s.slot_minutes, 60) AS slot_minutes
