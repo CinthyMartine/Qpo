@@ -109,6 +109,10 @@ CREATE TABLE policies (
   deposit_amount       INTEGER  CHECK (deposit_amount BETWEEN 1000 AND 500000),
   reschedules          SMALLINT NOT NULL CHECK (reschedules BETWEEN 0 AND 3),
   reschedule_days      SMALLINT CHECK (reschedule_days IN (7, 14, 30)),
+  -- Desde cuándo puede ser la nueva hora al reagendar: any = desde mañana,
+  -- before = hasta reschedule_before_days días antes de la cita original, after = desde el día siguiente
+  reschedule_from      VARCHAR(10) NOT NULL DEFAULT 'any' CHECK (reschedule_from IN ('any', 'before', 'after')),
+  reschedule_before_days SMALLINT CHECK (reschedule_before_days IN (1, 2, 3, 4, 5, 7)),
   cancel_limit_hours   SMALLINT NOT NULL DEFAULT 24 CHECK (cancel_limit_hours IN (12, 24, 48, 72)),
   confirm_hours        SMALLINT NOT NULL CHECK (confirm_hours IN (1, 2, 3, 6, 12, 24)),
   reminders            SMALLINT[] NOT NULL,          -- horas antes de la cita, ej. {72,24}
@@ -133,6 +137,9 @@ CREATE TABLE policies (
   -- Si permite reagendar, el plazo es obligatorio
   CONSTRAINT policies_reschedule_days_required
     CHECK (reschedules = 0 OR reschedule_days IS NOT NULL),
+  -- Con "hasta X días antes", la cantidad de días es obligatoria
+  CONSTRAINT policies_reschedule_before_required
+    CHECK (reschedule_from <> 'before' OR reschedule_before_days IS NOT NULL),
   -- Entre 1 y 3 recordatorios, todos de la lista permitida
   CONSTRAINT policies_reminders_valid
     CHECK (cardinality(reminders) BETWEEN 1 AND 3

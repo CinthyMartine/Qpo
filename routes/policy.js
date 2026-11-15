@@ -12,6 +12,8 @@ router.use(requireAuth);
 
 const IMAGE_FOLDER = 'followup';
 const RESCHEDULE_DAYS = [7, 14, 30];
+const RESCHEDULE_FROM = ['any', 'before', 'after'];
+const RESCHEDULE_BEFORE_DAYS = [1, 2, 3, 4, 5, 7];
 const CANCEL_LIMIT_HOURS = [12, 24, 48, 72];
 const CONFIRM_HOURS = [1, 2, 3, 6, 12, 24];
 const REMINDER_HOURS = [1, 2, 3, 6, 12, 24, 48, 72, 168];
@@ -29,6 +31,8 @@ function toPolicy(row) {
     deposit: row.deposit_amount,
     reschedules: row.reschedules,
     rescheduleDays: row.reschedule_days,
+    rescheduleFrom: row.reschedule_from,
+    rescheduleBeforeDays: row.reschedule_before_days,
     cancelLimitHours: row.cancel_limit_hours,
     confirmHours: row.confirm_hours,
     reminders: row.reminders,
@@ -71,6 +75,15 @@ function validatePolicy(body) {
   const rescheduleDays = isOneOf(input.rescheduleDays, RESCHEDULE_DAYS) ? input.rescheduleDays : null;
   if (reschedules > 0 && rescheduleDays === null) fields.rescheduleDays = 'Elige el plazo para reagendar.';
 
+  // Desde cuándo puede ser la nueva hora (si no llega, se usa "desde mañana", como antes)
+  const rescheduleFrom = input.rescheduleFrom === undefined ? 'any' : input.rescheduleFrom;
+  if (!RESCHEDULE_FROM.includes(rescheduleFrom)) fields.rescheduleFrom = 'Elige desde cuándo puede ser la nueva hora.';
+  const rescheduleBeforeDays = rescheduleFrom === 'before' && isOneOf(input.rescheduleBeforeDays, RESCHEDULE_BEFORE_DAYS)
+    ? input.rescheduleBeforeDays : null;
+  if (rescheduleFrom === 'before' && rescheduleBeforeDays === null) {
+    fields.rescheduleBeforeDays = 'Elige cuántos días antes de la cita puede ser la nueva hora.';
+  }
+
   if (!isOneOf(input.cancelLimitHours, CANCEL_LIMIT_HOURS)) {
     fields.cancelLimitHours = 'Elige hasta cuándo pueden cancelar o reagendar.';
   }
@@ -106,7 +119,7 @@ function validatePolicy(body) {
   check(fields);
 
   return {
-    requiresDeposit, deposit, reschedules, rescheduleDays,
+    requiresDeposit, deposit, reschedules, rescheduleDays, rescheduleFrom, rescheduleBeforeDays,
     cancelLimitHours: input.cancelLimitHours, confirmHours: input.confirmHours,
     reminders: [...reminders].sort((a, b) => b - a), // del más lejano al más cercano
     address, instructions, formGuide,
@@ -130,8 +143,9 @@ router.put('/', async (req, res) => {
     `INSERT INTO policies (
        professional_id, requires_deposit, deposit_amount, reschedules, reschedule_days,
        cancel_limit_hours, confirm_hours, reminders, address, instructions, form_guide,
-       followup_enabled, followup_text, followup_delay_hours, followup_review_url, followup_rebook)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+       followup_enabled, followup_text, followup_delay_hours, followup_review_url, followup_rebook,
+       reschedule_from, reschedule_before_days)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
      ON CONFLICT (professional_id) DO UPDATE SET
        requires_deposit = EXCLUDED.requires_deposit, deposit_amount = EXCLUDED.deposit_amount,
        reschedules = EXCLUDED.reschedules, reschedule_days = EXCLUDED.reschedule_days,
@@ -140,11 +154,13 @@ router.put('/', async (req, res) => {
        instructions = EXCLUDED.instructions, form_guide = EXCLUDED.form_guide,
        followup_enabled = EXCLUDED.followup_enabled, followup_text = EXCLUDED.followup_text,
        followup_delay_hours = EXCLUDED.followup_delay_hours,
-       followup_review_url = EXCLUDED.followup_review_url, followup_rebook = EXCLUDED.followup_rebook
+       followup_review_url = EXCLUDED.followup_review_url, followup_rebook = EXCLUDED.followup_rebook,
+       reschedule_from = EXCLUDED.reschedule_from, reschedule_before_days = EXCLUDED.reschedule_before_days
      RETURNING *`,
     [req.professionalId, p.requiresDeposit, p.deposit, p.reschedules, p.rescheduleDays,
       p.cancelLimitHours, p.confirmHours, p.reminders, p.address, p.instructions, p.formGuide,
-      p.followup.enabled, p.followup.text, p.followup.delay, p.followup.reviewUrl, p.followup.rebook]
+      p.followup.enabled, p.followup.text, p.followup.delay, p.followup.reviewUrl, p.followup.rebook,
+      p.rescheduleFrom, p.rescheduleBeforeDays]
   );
 
   const { rows: pro } = await db.query('SELECT slug FROM professionals WHERE id = $1', [req.professionalId]);

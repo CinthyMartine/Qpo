@@ -121,6 +121,7 @@ Al crear su cuenta, el profesional debe definir su política; sin ella no puede 
 | Monto del abono | Definido por el profesional, entre $1.000 y $500.000. Se descuenta del precio total acordado. |
 | Reagendamientos permitidos | 0, 1, 2 o 3. |
 | Plazo para reagendar | 7, 14 o 30 días, contados siempre desde la fecha de la cita original, aunque se reagende varias veces. Con abono, es también la vigencia del abono. |
+| Desde cuándo puede ser la nueva hora | Cualquier hora libre desde mañana (puede adelantar la cita); hasta 1, 2, 3, 4, 5 o 7 días antes de la cita original; o solo después de la cita original, desde el día siguiente. Nunca antes de mañana ni dentro del límite para cancelar o reagendar. |
 | Límite para cancelar o reagendar | 12, 24, 48 o 72 horas antes de la cita (sugerido: 24). Después, la cita ya no se puede reagendar y una cancelación cuenta como tardía. |
 | Plazo de confirmación | 1, 2, 3, 6, 12 o 24 horas. Nunca más de 24. |
 | Anticipación mínima de reserva | No se configura: la calcula el sistema como el plazo de confirmación más 2 horas. Con 24 h para confirmar, solo se ofrecen horas que empiecen al menos 26 h después. Así la confirmación siempre llega antes de la cita. |
@@ -137,7 +138,7 @@ Al crear su cuenta, el profesional debe definir su política; sin ella no puede 
 
 ### 6.3 Reagendamiento (lo gestiona el cliente)
 
-- Si presiona Reagendar antes del límite, el sistema le muestra las horas libres dentro de la vigencia.
+- Si presiona Reagendar antes del límite, el sistema le muestra las horas libres dentro de la vigencia: desde lo que permita la política (desde mañana, desde unos días antes de la cita original o desde el día siguiente a ella) hasta que vence el plazo para reagendar. La regla queda guardada con la cita, así que si el profesional cambia su política, las citas ya agendadas no cambian.
 - No hay nuevo pago y el enlace es de un solo uso.
 - La cita se actualiza automáticamente, el profesional recibe un aviso y el cliente recibe un nuevo enlace de Google Calendar, con la indicación de borrar el evento anterior.
 - Si ya no quedan reagendamientos o pasó el límite, la opción no está disponible.
