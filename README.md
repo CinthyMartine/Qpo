@@ -2,7 +2,7 @@
 
 Sistema de agendamiento con abono, recordatorios automáticos y seguimiento posterior a la cita para emprendedores que venden por Instagram y WhatsApp.
 
-Proyecto de título · Técnico en Programación y Análisis de Sistemas · AIEP.
+Proyecto de especialidad · Técnico en Programación y Análisis de Sistemas · AIEP.
 
 ## Documentación
 
@@ -12,7 +12,7 @@ Proyecto de título · Técnico en Programación y Análisis de Sistemas · AIEP
 
 ## Tecnologías
 
-HTML, CSS y JavaScript (sin frameworks) · Node.js con Express · PostgreSQL · Nodemailer · Mercado Pago (ambiente de pruebas) · node-cron.
+HTML, CSS y JavaScript (sin frameworks) · Node.js con Express · PostgreSQL · Nodemailer con Gmail · Mercado Pago (ambiente de pruebas) · WhatsApp Cloud API de Meta (número de prueba) · node-cron.
 
 ## Cómo ejecutar el proyecto
 
@@ -43,6 +43,29 @@ Requisitos: Node.js 20 o superior y PostgreSQL 14 o superior.
    - `http://localhost:3000/dev/notificaciones.html`: los avisos que Qpo habría enviado.
 
 Para volver a los datos de prueba, ejecutar de nuevo `schema.sql` y `seed.sql` (borran todo).
+
+## Modos real y simulado
+
+Qpo funciona sin ninguna clave externa: si faltan las variables de un servicio en el `.env`, ese servicio se **simula** (los avisos se guardan en la tabla `notifications` y se ven en `/dev/notificaciones.html`; los pagos usan `/dev/pasarela.html`). Con las variables completas, el servicio funciona de verdad. Cada uno es independiente: puede haber correo real y WhatsApp simulado, por ejemplo.
+
+| Servicio | Variables del `.env` | Si faltan | Archivos |
+| --- | --- | --- | --- |
+| Correo (Gmail) | `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM_NAME` | Se simula | `services/notifications.js` |
+| Pagos (Mercado Pago) | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Pasarela simulada | `services/mercadopago.js`, `services/payments.js`, `routes/payments.js` |
+| WhatsApp (Meta) | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEST_TO` | Se simula | `services/whatsapp.js` |
+
+- **Gmail:** requiere verificación en dos pasos y una *contraseña de aplicación* (no la contraseña normal).
+- **Mercado Pago:** usar el *Access Token* de prueba. En localhost el webhook no llega (exige HTTPS público), por eso Qpo **pregunta** a Mercado Pago cómo quedó el pago cuando el cliente vuelve a `pago.html` y cada minuto. Tarjetas de prueba: titular `APRO` (aprobado) u `OTHE` (rechazado).
+- **WhatsApp:** número de prueba de Meta. Solo envía a números agregados como destinatarios (máximo 5) y, como se envía texto libre, el destinatario debe haberle escrito al número de prueba en las últimas 24 horas. El token temporal vence cada 24 horas.
+- Cada aviso queda en la tabla `notifications` con su estado: `simulated`, `pending`, `sent` o `failed` (con el motivo). Si un servicio falla, la reserva sigue normalmente.
+- El archivo `.env` nunca se sube a GitHub; solo `.env.example`, sin claves.
+
+Aviso de prueba por WhatsApp (con el servidor corriendo):
+
+```bash
+curl -X POST http://localhost:3000/api/dev/notifications/test \
+  -H "Content-Type: application/json" -d '{"channel":"whatsapp"}'
+```
 
 ## Pruebas automáticas
 
