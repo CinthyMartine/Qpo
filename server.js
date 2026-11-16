@@ -16,6 +16,7 @@ const fileRoutes = require('./routes/files');
 const publicRoutes = require('./routes/public');
 const appointmentRoutes = require('./routes/appointments');
 const linkRoutes = require('./routes/links');
+const paymentRoutes = require('./routes/payments');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -58,6 +59,7 @@ app.use('/api/files', fileRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/appointments', appointmentRoutes);
 app.use('/api/links', linkRoutes);
+app.use('/api/payments', paymentRoutes);
 // Aquí se irán sumando: auth, policy, availability, appointments, public…
 
 /* ---------- Solo en desarrollo: simulador de notificaciones ---------- */

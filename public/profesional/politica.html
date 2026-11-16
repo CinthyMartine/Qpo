@@ -117,6 +117,30 @@
               <p class="field__hint">Se cuenta desde la fecha de la cita original.</p>
               <p class="field__error"></p>
             </div>
+            <div class="field" data-field="rescheduleFrom">
+              <label class="field__label" for="rescheduleFrom">¿Desde cuándo puede ser la nueva hora?</label>
+              <select class="field__input" id="rescheduleFrom" name="rescheduleFrom">
+                <option value="any" selected>Cualquier hora libre desde mañana</option>
+                <option value="before">Hasta unos días antes de la cita</option>
+                <option value="after">Solo después de la cita (desde el día siguiente)</option>
+              </select>
+              <p class="field__hint">El final siempre es el plazo para reagendar, contado desde la cita original.</p>
+              <p class="field__error"></p>
+            </div>
+            <div class="field" data-field="rescheduleBeforeDays" id="reschedule-before-field" hidden>
+              <label class="field__label" for="rescheduleBeforeDays">¿Cuántos días antes de la cita?</label>
+              <select class="field__input" id="rescheduleBeforeDays" name="rescheduleBeforeDays">
+                <option value="" selected disabled>Elige una opción</option>
+                <option value="1">1 día antes</option>
+                <option value="2">2 días antes</option>
+                <option value="3">3 días antes</option>
+                <option value="4">4 días antes</option>
+                <option value="5">5 días antes</option>
+                <option value="7">1 semana antes</option>
+              </select>
+              <p class="field__hint">Ejemplo: con 5 días y una cita el 20, la nueva hora puede ser desde el 15 (nunca antes de mañana).</p>
+              <p class="field__error"></p>
+            </div>
             <div class="field" data-field="cancelLimitHours">
               <label class="field__label" for="cancelLimitHours">Límite para cancelar o reagendar</label>
               <select class="field__input" id="cancelLimitHours" name="cancelLimitHours">

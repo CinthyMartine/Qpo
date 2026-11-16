@@ -2,6 +2,8 @@
 const express = require('express');
 const db = require('../db/pool');
 const bookings = require('../services/bookings');
+const payments = require('../services/payments');
+const mercadopago = require('../services/mercadopago');
 const rateLimit = require('../middleware/rateLimit');
 const { HttpError } = require('../utils/http-error');
 const { createReference } = require('../utils/tokens');
@@ -26,6 +28,8 @@ router.get('/:slug', async (req, res) => {
       deposit: p.deposit_amount,
       reschedules: p.reschedules,
       rescheduleDays: p.reschedule_days,
+      rescheduleFrom: p.reschedule_from,
+      rescheduleBeforeDays: p.reschedule_before_days,
       cancelLimitHours: p.cancel_limit_hours,
       confirmHours: p.confirm_hours,
       reminders: p.reminders,
@@ -55,7 +59,12 @@ router.get('/bookings/:reference', async (req, res) => {
   const reference = String(req.params.reference).toUpperCase();
   const notFound = () => new HttpError(404, 'NOT_FOUND', 'No encontramos esa reserva.');
   if (!/^QP-[A-Z0-9]{4,10}-[A-Z0-9]{4}$/.test(reference)) throw notFound();
-
+// "Qpo pregunta": si el abono se cobra con Mercado Pago, se consulta si ya se pagó
+  try {
+    await payments.checkPayment(reference);
+  } catch (error) {
+    console.error(`[mercadopago] No se pudo revisar el pago de ${reference}: ${error.message}`);
+  }
   await bookings.expireUnpaid();
   const { rows } = await db.query(
     `SELECT a.reference, a.status, a.starts_at, a.customer_channel,
@@ -208,6 +217,8 @@ router.post(
           deposit: p.deposit_amount,
           reschedules: p.reschedules,
           rescheduleDays: p.reschedule_days,
+          rescheduleFrom: p.reschedule_from,
+          rescheduleBeforeDays: p.reschedule_before_days,
           cancelLimitHours: p.cancel_limit_hours,
           confirmHours: p.confirm_hours,
           reminders: p.reminders,
@@ -242,17 +253,26 @@ router.post(
           await bookings.notifyNewBooking(appointment.id, client);
         }
 
-        return { appointment, requiresDeposit: p.requires_deposit };
+          return {
+          appointment, requiresDeposit: p.requires_deposit,
+          depositAmount: p.deposit_amount, businessName: p.business_name,
+        };
       });
 
-      // 6. Con abono: a la pasarela (por ahora, la simulada). Sin abono: no hay pago.
+      // 6. Con abono: a Mercado Pago (o a la pasarela simulada si no está configurado).
+      //    Sin abono: no hay pago.
       const { appointment } = result;
+      let paymentUrl = null;
+      if (result.requiresDeposit && mercadopago.enabled()) {
+        paymentUrl = await createMercadoPagoCheckout(appointment, result);
+      } else if (result.requiresDeposit) {
+        paymentUrl = `/dev/pasarela.html?r=${encodeURIComponent(appointment.reference)}`;
+      }
+
       res.status(201).json({
         appointmentId: appointment.id,
         reference: appointment.reference,
-        paymentUrl: result.requiresDeposit
-          ? `/dev/pasarela.html?r=${encodeURIComponent(appointment.reference)}`
-          : null,
+        paymentUrl,
       });
     } catch (error) {
       await deleteImage(REFERENCES_FOLDER, imageName);
@@ -260,5 +280,28 @@ router.post(
     }
   }
 );
+
+// Crea el cobro del abono en Mercado Pago y guarda el número de la order en deposits.
+// Si Mercado Pago falla, la reserva se anula al tiro (así la hora queda libre) y se avisa al cliente.
+async function createMercadoPagoCheckout(appointment, { depositAmount, businessName }) {
+  try {
+    const { orderId, checkoutUrl } = await mercadopago.createCheckout({
+      reference: appointment.reference,
+      amount: depositAmount,
+      title: `Abono de reserva · ${businessName}`,
+    });
+    // mp_preference_id guarda el número de la order de Mercado Pago
+    await db.query('UPDATE deposits SET mp_preference_id = $2 WHERE appointment_id = $1',
+      [appointment.id, orderId]);
+    return checkoutUrl;
+  } catch (error) {
+    console.error(`[mercadopago] No se pudo crear el pago de ${appointment.reference}: ${error.message}`);
+    await db.query("UPDATE appointments SET status = 'expired' WHERE id = $1 AND status = 'pending_payment'",
+      [appointment.id]);
+    await db.query("UPDATE deposits SET status = 'expired' WHERE appointment_id = $1", [appointment.id]);
+    throw new HttpError(502, 'PAYMENT_UNAVAILABLE',
+      'No pudimos conectar con Mercado Pago. Intenta reservar de nuevo en unos minutos.');
+  }
+}
 
 module.exports = router;

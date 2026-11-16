@@ -88,7 +88,9 @@ export function describeReminders(reminders = []) {
 
 // Texto de la política que acepta el client antes de pagar.
 // Acepta valores incompletos para poder mostrar una vista previa mientras se escribe.
-export function policyLines({ requiresDeposit, reschedules, rescheduleDays, confirmHours, cancelLimitHours, reminders = [] }) {
+export function policyLines({
+  requiresDeposit, reschedules, rescheduleDays, rescheduleFrom, rescheduleBeforeDays, confirmHours, cancelLimitHours, reminders = [],
+}) {
   const lines = [];
 
   if (requiresDeposit) {
@@ -106,6 +108,16 @@ export function policyLines({ requiresDeposit, reschedules, rescheduleDays, conf
           (requiresDeposit ? ' sin pagar de nuevo' : '') +
           (rescheduleDays ? `, dentro de ${rescheduleDays} días desde la fecha de tu cita.` : '.')
     );
+    // Desde cuándo puede ser la nueva hora (en una línea aparte)
+    if (reschedules > 0) {
+      if (rescheduleFrom === 'after') {
+        lines.push('La nueva hora debe ser desde el día siguiente a tu cita original.');
+      } else if (rescheduleFrom === 'before' && rescheduleBeforeDays) {
+        lines.push(`La nueva hora puede ser desde ${rescheduleBeforeDays} ${rescheduleBeforeDays === 1 ? 'día' : 'días'} antes de tu cita original.`);
+      } else if (rescheduleFrom === 'any') {
+        lines.push('La nueva hora puede ser antes o después de tu cita original.');
+      }
+    }
   }
 
   if (Number.isInteger(cancelLimitHours)) {

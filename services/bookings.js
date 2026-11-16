@@ -19,6 +19,7 @@ async function findPublished(slug, client = db) {
   const { rows } = await client.query(
     `SELECT p.id, p.business_name, p.service, p.email, p.slug,
             pol.requires_deposit, pol.deposit_amount, pol.reschedules, pol.reschedule_days,
+            pol.reschedule_from, pol.reschedule_before_days,
             pol.cancel_limit_hours, pol.confirm_hours, pol.reminders, pol.address,
             pol.instructions, pol.form_guide,
             coalesce(s.slot_minutes, 60) AS slot_minutes
@@ -129,16 +130,19 @@ async function loadForMessages(appointmentId, client = db) {
   return rows[0];
 }
 
-// Envía un aviso al cliente por el canal que eligió (WhatsApp o correo)
-function notifyCustomer(a, type, message, idempotencyKey, client = db) {
+// Envía un aviso al cliente por el canal que eligió y, si eligió WhatsApp, también por correo:
+// así nunca se queda sin avisos (el correo se pide siempre en el formulario).
+async function notifyCustomer(a, type, message, idempotencyKey, client = db) {
+  const base = { professionalId: a.professional_id, appointmentId: a.id, type, ...message };
+
+  if (a.customer_channel !== 'email') {
+    await notifications.send({ ...base, channel: a.customer_channel, to: a.customer_whatsapp, idempotencyKey }, client);
+  }
   return notifications.send({
-    professionalId: a.professional_id,
-    appointmentId: a.id,
-    type,
-    channel: a.customer_channel,
-    to: a.customer_channel === 'email' ? a.customer_email : a.customer_whatsapp,
-    ...message,
-    idempotencyKey,
+    ...base,
+    channel: 'email',
+    to: a.customer_email,
+    idempotencyKey: a.customer_channel === 'email' ? idempotencyKey : `${idempotencyKey}:email`,
   }, client);
 }
 

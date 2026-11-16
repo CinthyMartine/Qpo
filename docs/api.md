@@ -93,7 +93,7 @@ Toda respuesta de error usa esta forma:
 - `reference`: código de la reserva que ve el cliente. Es aleatorio y no revela el `id`.
 - `customer.rut`: `null` si el cliente marcó "No tengo RUT chileno".
 - `instagram` es opcional (cadena vacía si no lo escribió).
-- `channel`: `"whatsapp"` o `"email"`.
+- `channel`: `"whatsapp"` (el cliente recibe los avisos por WhatsApp **y** por correo) o `"email"` (solo por correo). El correo es obligatorio en la reserva, así que siempre existe.
 - `referenceUrl`: dirección de la imagen de referencia, o `null`. La imagen **no** debe quedar en una carpeta pública sin control: solo el profesional dueño de la cita puede verla.
 - `paidAt`: cuándo se aprobó el pago del abono, o cuándo se hizo la reserva si no hay abono. `null` mientras está `pending_payment`.
 - `confirmDeadline`: hasta cuándo puede confirmar el profesional. Se calcula con `confirmHours` desde `paidAt`.
@@ -139,6 +139,8 @@ Toda respuesta de error usa esta forma:
   "deposit": 15000,
   "reschedules": 1,
   "rescheduleDays": 14,
+  "rescheduleFrom": "after",
+  "rescheduleBeforeDays": null,
   "cancelLimitHours": 24,
   "confirmHours": 24,
   "reminders": [72, 24],
@@ -162,6 +164,8 @@ Toda respuesta de error usa esta forma:
 | `deposit` | Si `requiresDeposit` es `true`: entero entre 1.000 y 500.000. Se descuenta del precio total acordado. |
 | `reschedules` | Obligatorio, entero de 0 a 3. |
 | `rescheduleDays` | 7, 14 o 30. Obligatorio si `reschedules > 0`. Se cuenta desde la **fecha de la cita original**. Con abono, es también su vigencia. |
+| `rescheduleFrom` | Desde cuándo puede ser la nueva hora: `"any"` (desde mañana; valor por defecto), `"before"` (hasta `rescheduleBeforeDays` días antes de la cita original) o `"after"` (desde el día siguiente a la cita original). |
+| `rescheduleBeforeDays` | 1, 2, 3, 4, 5 o 7. Obligatorio si `rescheduleFrom` es `"before"`; si no, `null`. |
 | `cancelLimitHours` | Obligatorio: 12, 24, 48 o 72 horas antes de la cita. Después de ese límite ya no se puede reagendar, y una cancelación del cliente queda como **tardía**. |
 | `confirmHours` | Obligatorio: 1, 2, 3, 6, 12 o 24. **Nunca más de 24.** |
 | `reminders` | Lista de 1 a 3 valores distintos, en horas antes de la cita: 1, 2, 3, 6, 12, 24, 48, 72 o 168. Un recordatorio que llega después de `cancelLimitHours` solo ofrece "Asistiré" y "Cancelar". |
@@ -332,8 +336,8 @@ Reglas del servidor:
 | `PATCH /api/account` | `businessName`, `service` | `200` con la cuenta actualizada |
 | `PUT /api/account/email` | `email`, `currentPassword` | `200` con la cuenta actualizada |
 | `PUT /api/account/password` | `currentPassword`, `newPassword` | `200` con `{ "ok": true }` |
-| `POST /api/account/mercadopago/connect` | — | `200` con `{ "authUrl": "https://auth.mercadopago.cl/authorization?..." }` |
-| `GET /api/account/mercadopago/callback` | — (la llama Mercado Pago, con `code` y `state`) | Redirige a `/profesional/cuenta.html?mp=conectado`, `?mp=cancelado` o `?mp=error` |
+| `POST /api/account/mercadopago/connect` | — | `200` con `{ "authUrl": "..." }`. **En el prototipo es simulada:** guarda una cuenta de prueba y `authUrl` es `/profesional/cuenta.html?mp=conectado`. En la versión real será la dirección de autorización de Mercado Pago (OAuth) |
+| `GET /api/account/mercadopago/callback` | — (la llama Mercado Pago, con `code` y `state`) | **Versión real (no implementada en el prototipo).** Redirige a `/profesional/cuenta.html?mp=conectado`, `?mp=cancelado` o `?mp=error` |
 | `DELETE /api/account/mercadopago` | — | `200` con la cuenta actualizada (`connected: false`) |
 
 **Cuenta:**
@@ -389,6 +393,8 @@ La dirección pública es `https://qpo.cl/{slug}`: el servidor entrega `reservar
     "deposit": 15000,
     "reschedules": 1,
     "rescheduleDays": 14,
+    "rescheduleFrom": "after",
+    "rescheduleBeforeDays": null,
     "cancelLimitHours": 24,
     "confirmHours": 24,
     "reminders": [72, 24],
@@ -437,7 +443,7 @@ La dirección pública es `https://qpo.cl/{slug}`: el servidor entrega `reservar
 | `reference` | Opcional: una imagen de máximo 5 MB (tipo real validado) |
 | `acceptedPolicy` | Debe ser `"true"`. El servidor guarda una copia de la política vigente junto con la cita |
 
-- **Con abono:** la reserva queda `pending_payment` y `paymentUrl` es la dirección de la pasarela. Al terminar, la pasarela devuelve al cliente a `https://qpo.cl/pago.html?r={reference}`. El estado pasa a `awaiting` cuando la pasarela confirma el pago por el *webhook* (sección 7), **no** cuando el navegador vuelve. En desarrollo, mientras no se integre Mercado Pago, `paymentUrl` es `/dev/pasarela.html?r={reference}` (pasarela simulada).
+- **Con abono:** la reserva queda `pending_payment` y `paymentUrl` es la dirección de la pasarela. Al terminar, la pasarela devuelve al cliente a `https://qpo.cl/pago.html?r={reference}`. El estado pasa a `awaiting` cuando Mercado Pago confirma el pago (sección 7), **no** porque el navegador vuelva: Qpo le pregunta a Mercado Pago o recibe el *webhook*. Con `MP_ACCESS_TOKEN` en `.env`, `paymentUrl` es la página de pago de Mercado Pago (ambiente de pruebas); sin esa variable es `/dev/pasarela.html?r={reference}` (pasarela simulada). Si Mercado Pago no responde al crear el pago, la reserva se anula al tiro (la hora queda libre) y la respuesta es `502 PAYMENT_UNAVAILABLE`.
 - **Sin abono:** la reserva queda `awaiting` de inmediato y `paymentUrl` es `null`.
 - Si la reserva sigue `pending_payment` 10 minutos después de creada, pasa a `expired` y la hora se libera.
 - El monto del abono lo define el servidor con la política del profesional. **Nunca** se acepta un monto enviado por el cliente.
@@ -522,7 +528,8 @@ Reglas del servidor:
 - Cada mensaje nuevo (por ejemplo, el siguiente recordatorio) genera un token nuevo.
 - **Reagendar:**
   - No hay nuevo pago y solo se permite antes de `changeDeadline`.
-  - Se ofrecen horas desde mañana hasta que venza el plazo (`rescheduleDays` contado desde la **fecha de la cita original**, aunque ya se haya reagendado antes), en los días de `months` **y** de `rescheduleOnlyMonths`.
+  - Se ofrecen horas hasta que venza el plazo (`rescheduleDays` contado desde la **fecha de la cita original**, aunque ya se haya reagendado antes), en los días de `months` **y** de `rescheduleOnlyMonths`.
+  - El inicio depende de `rescheduleFrom` de la política que aceptó el cliente: `"any"`, desde mañana; `"before"`, desde `rescheduleBeforeDays` días antes de la cita original; `"after"`, desde el día siguiente a la cita original. Nunca antes de mañana ni dentro del límite para cancelar o reagendar. Las citas creadas antes de este ajuste se tratan como `"any"`.
   - Guarda la fecha original, suma `reschedulesUsed`, resta `reschedulesLeft`, deja el estado en `confirmed` y avisa al profesional.
 - **Cancelar:**
   - El abono se pierde. La pantalla advierte de esto antes de confirmar.
@@ -535,7 +542,9 @@ Reglas del servidor:
 
 | Ruta | Quién la llama | Qué hace |
 |---|---|---|
-| `POST /api/payments/webhook` | La pasarela de pago | Informa el resultado del pago. Se valida la **firma** de la pasarela y se ignora si ya se procesó (idempotente). |
+| `POST /api/payments/webhook` | Mercado Pago | Avisa que cambió una *order*. Se exige la **firma** (`x-signature`, con `MP_WEBHOOK_SECRET`; sin esa clave el aviso se rechaza). Qpo no confía en el contenido del aviso: consulta la *order* en Mercado Pago y aplica el resultado una sola vez (idempotente). Solo funciona con una dirección pública HTTPS. |
+
+**"Qpo pregunta":** como el webhook no llega a localhost, Qpo consulta la *order* en Mercado Pago cuando el cliente vuelve a `pago.html` (`GET /api/public/bookings/:reference`) y cada minuto, para los abonos pendientes de los últimos 2 días. Una *order* pagada es **aprobado**; una que termina `failed`, `canceled` o `expired` es **rechazado**. Un intento rechazado dentro de la *order* no cuenta como rechazo, porque el cliente puede reintentar con otra tarjeta en la misma página.
 
 Según el resultado:
 
@@ -547,7 +556,7 @@ Según el resultado:
 
 Si el pago se aprueba cuando la hora ya fue tomada, o después de que la reserva pasó a `expired`, el abono se devuelve automáticamente.
 
-Tareas programadas (`node-cron`, en `services/scheduler.js`), guardadas en una tabla para no perderlas si el servidor se reinicia, e idempotentes:
+Tareas programadas (`node-cron`, cada minuto, en `services/scheduler.js`). No se guardan en una tabla: cada tarea se calcula desde los datos, así nada se pierde si el servidor se reinicia y todas son idempotentes:
 
 1. **Recordatorios:** uno por cada valor de `reminders`, con un enlace único nuevo (sección 6). Si el recordatorio llega después de `changeDeadline`, no ofrece "Reagendar".
 2. **Confirmación vencida:** si el profesional no confirma antes de `confirmDeadline`, la reserva pasa a `rejected` y el abono se devuelve automáticamente.
@@ -555,8 +564,11 @@ Tareas programadas (`node-cron`, en `services/scheduler.js`), guardadas en una t
 4. **Mensaje de seguimiento:** `followup.delay` horas después de marcar la cita como realizada, una sola vez.
 5. **Bloqueos y reservas sin pagar vencidos:** se liberan (`pending_payment` → `expired` a los 10 minutos).
 6. **Citas por cerrar:** aviso al profesional si no cierra una cita 3 días después de su fecha.
+7. **Avisos pendientes:** envía los correos y WhatsApp que quedaron `pending` (por ejemplo, si el servidor se reinició).
+8. **Consultar pagos:** "Qpo pregunta" a Mercado Pago por los abonos pendientes.
+9. **Devoluciones reales:** cuando un abono se marca como devuelto, la devolución se hace en Mercado Pago y se anota en `mp_refunded_at`. Si falla, se reintenta al minuto siguiente.
 
-Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, rechazo, devolución y seguimiento) se envía por el canal elegido por el cliente. **La confirmación se envía además por correo como respaldo.** Cada envío queda registrado en la tabla de notificaciones.
+Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, rechazo, devolución y seguimiento) se envía por el canal elegido por el cliente. **La confirmación se envía además por correo como respaldo.** Cada envío queda registrado en la tabla de notificaciones. El aviso se guarda primero como `pending` y se envía **después** de que termina la transacción (así nunca se avisa algo que no quedó guardado); queda `sent` con el id del proveedor, o `failed` con el motivo. Sin las claves del canal en `.env`, queda `simulated`. Por WhatsApp se envía texto: los botones van como enlaces al final del mensaje.
 
 ---
 
@@ -569,6 +581,7 @@ Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, rechazo, 
   - `/dev/notificaciones.html`: los correos y WhatsApp que Qpo habría enviado, agrupados por cita, con el botón "Ejecutar tareas pendientes ahora".
   - `/dev/pasarela.html`: pasarela de pago simulada. Llama a `POST /api/dev/payments/:reference`, que hace lo mismo que hará el webhook de Mercado Pago.
   - Conectar Mercado Pago en "Mi cuenta" guarda una cuenta simulada.
+  - `POST /api/dev/notifications/test` con `{ "channel": "whatsapp" }` envía un aviso de prueba por WhatsApp a `WHATSAPP_TEST_TO` (con `"email"`, al correo del profesional).
 
 ### Qué pantalla usa qué
 
@@ -631,5 +644,4 @@ Todo aviso (confirmación, recordatorio, reagendamiento, cancelación, rechazo, 
 2. **WhatsApp:** plantillas de mensajes a aprobar por Meta (confirmación, recordatorios con y sin "Reagendar", seguimiento).
 3. **Solicitud de datos personales:** cómo pide el cliente ver o eliminar sus datos (hoy la política dice que se lo pida al profesional).
 4. **Varios servicios con distinta duración:** mejora futura, fuera del MVP.
-5. **Tabla `scheduled_jobs`:** quedó sin uso (ver la decisión 15). Quitarla del esquema o usarla si se necesita otro tipo de tarea.
-6. **Abonos vencidos** (sección 7, tarea 3): con el reagendamiento actual el cliente elige la nueva hora en el momento, así que el abono no queda "esperando". Definir si hace falta.
+5. **Abonos vencidos** (sección 7, tarea 3): con el reagendamiento actual el cliente elige la nueva hora en el momento, así que el abono no queda "esperando". Definir si hace falta.

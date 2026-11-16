@@ -43,7 +43,7 @@ function renderApproved(result) {
     ['Código de reserva', result.reference],
   ]);
 
-  const channel = result.channel === 'email' ? 'por correo' : 'por WhatsApp';
+  const channel = result.channel === 'email' ? 'por correo' : 'por WhatsApp y correo';
   $('approved-steps').replaceChildren(...[
     `El profesional confirma tu hora en un máximo de ${result.confirmHours} ${result.confirmHours === 1 ? 'hora' : 'horas'}.`,
     `Cuando la confirme, te avisaremos ${channel} con los detalles y un botón para agregarla a tu calendario.`,
@@ -86,7 +86,7 @@ async function check() {
       if (checks < MAX_CHECKS) {
         timer = setTimeout(check, CHECK_EVERY_MS);
       } else {
-        $('pending-note').textContent = 'El pago sigue en revisión. Apenas la pasarela lo confirme, te avisaremos por WhatsApp o correo. Puedes cerrar esta página.';
+        $('pending-note').textContent = 'El pago sigue en revisión. Apenas la pasarela lo confirme, te avisaremos por los medios que elegiste. Puedes cerrar esta página.';
       }
   }
 }

@@ -21,6 +21,7 @@ BEGIN;
 -- Oculta los avisos "no existe, se omite" de la primera vez
 SET client_min_messages = warning;
 
+-- scheduled_jobs ya no existe, pero se sigue borrando para limpiar las bases creadas antes
 DROP TABLE IF EXISTS scheduled_jobs, notifications, appointment_links, deposits,
   appointments, slot_holds, availability_days, availability_months, weekly_template,
   availability_settings, policies, mercadopago_accounts, password_resets, sessions,
@@ -108,6 +109,10 @@ CREATE TABLE policies (
   deposit_amount       INTEGER  CHECK (deposit_amount BETWEEN 1000 AND 500000),
   reschedules          SMALLINT NOT NULL CHECK (reschedules BETWEEN 0 AND 3),
   reschedule_days      SMALLINT CHECK (reschedule_days IN (7, 14, 30)),
+  -- Desde cuándo puede ser la nueva hora al reagendar: any = desde mañana,
+  -- before = hasta reschedule_before_days días antes de la cita original, after = desde el día siguiente
+  reschedule_from      VARCHAR(10) NOT NULL DEFAULT 'any' CHECK (reschedule_from IN ('any', 'before', 'after')),
+  reschedule_before_days SMALLINT CHECK (reschedule_before_days IN (1, 2, 3, 4, 5, 7)),
   cancel_limit_hours   SMALLINT NOT NULL DEFAULT 24 CHECK (cancel_limit_hours IN (12, 24, 48, 72)),
   confirm_hours        SMALLINT NOT NULL CHECK (confirm_hours IN (1, 2, 3, 6, 12, 24)),
   reminders            SMALLINT[] NOT NULL,          -- horas antes de la cita, ej. {72,24}
@@ -132,6 +137,9 @@ CREATE TABLE policies (
   -- Si permite reagendar, el plazo es obligatorio
   CONSTRAINT policies_reschedule_days_required
     CHECK (reschedules = 0 OR reschedule_days IS NOT NULL),
+  -- Con "hasta X días antes", la cantidad de días es obligatoria
+  CONSTRAINT policies_reschedule_before_required
+    CHECK (reschedule_from <> 'before' OR reschedule_before_days IS NOT NULL),
   -- Entre 1 y 3 recordatorios, todos de la lista permitida
   CONSTRAINT policies_reminders_valid
     CHECK (cardinality(reminders) BETWEEN 1 AND 3
@@ -283,6 +291,7 @@ CREATE TABLE deposits (
   mp_payment_id         BIGINT UNIQUE,                 -- llega por el webhook (evita procesarlo dos veces)
   refunded_at           TIMESTAMPTZ,
   refund_reason         TEXT,
+  mp_refunded_at        TIMESTAMPTZ,                   -- cuándo se devolvió de verdad en Mercado Pago
   created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
 
@@ -337,31 +346,5 @@ CREATE TABLE notifications (
 
   CONSTRAINT notifications_email_subject_required CHECK (channel <> 'email' OR subject IS NOT NULL)
 );
-
-
-/* =========================================================
-   9. Tareas programadas (las lee services/scheduler.js)
-   ========================================================= */
--- Se guardan aquí para no perderlas si el servidor se reinicia.
--- La clave única evita programar dos veces la misma tarea (idempotencia).
-
-CREATE TABLE scheduled_jobs (
-  id              SERIAL PRIMARY KEY,
-  type            VARCHAR(30) NOT NULL CHECK (type IN (
-                    'reminder', 'confirm_deadline', 'deposit_expiry', 'followup',
-                    'expire_unpaid', 'close_reminder', 'refresh_mp_token')),
-  appointment_id  INTEGER     REFERENCES appointments(id) ON DELETE CASCADE,
-  professional_id INTEGER     REFERENCES professionals(id) ON DELETE CASCADE,
-  run_at          TIMESTAMPTZ NOT NULL,
-  payload         JSONB       NOT NULL DEFAULT '{}',   -- ej. { "hoursBefore": 24 }
-  status          VARCHAR(10) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done', 'failed', 'cancelled')),
-  attempts        SMALLINT    NOT NULL DEFAULT 0,
-  last_error      TEXT,
-  done_at         TIMESTAMPTZ,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (type, appointment_id, run_at)
-);
-
-CREATE INDEX scheduled_jobs_due_idx ON scheduled_jobs (run_at) WHERE status = 'pending';
 
 COMMIT;

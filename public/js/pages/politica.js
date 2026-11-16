@@ -116,6 +116,8 @@ function readPolicy() {
     deposit: requiresDeposit ? readDeposit() : null,
     reschedules: readNumber(fields.reschedules),
     rescheduleDays: readNumber(fields.rescheduleDays),
+    rescheduleFrom: fields.rescheduleFrom.value || 'any',
+    rescheduleBeforeDays: fields.rescheduleFrom.value === 'before' ? readNumber(fields.rescheduleBeforeDays) : null,
     confirmHours: readNumber(fields.confirmHours),
     cancelLimitHours: readNumber(fields.cancelLimitHours),
     reminders: readReminders(),
@@ -142,6 +144,9 @@ function fillForm(policy) {
 
   fields.reschedules.value = toSelectValue(policy.reschedules);
   fields.rescheduleDays.value = toSelectValue(policy.rescheduleDays);
+  fields.rescheduleFrom.value = policy.rescheduleFrom || 'any';
+  fields.rescheduleBeforeDays.value = toSelectValue(policy.rescheduleBeforeDays);
+  $('reschedule-before-field').hidden = fields.rescheduleFrom.value !== 'before';
   fields.confirmHours.value = toSelectValue(policy.confirmHours);
   fields.cancelLimitHours.value = String(policy.cancelLimitHours ?? 24);
   setReminders(policy.reminders);
@@ -218,6 +223,9 @@ function validate() {
 
   if (policy.reschedules === null) errors.reschedules = 'Elige cuántos reagendamientos permites.';
   else if (policy.reschedules > 0 && policy.rescheduleDays === null) errors.rescheduleDays = 'Elige el plazo para reagendar.';
+  if (policy.rescheduleFrom === 'before' && policy.rescheduleBeforeDays === null) {
+    errors.rescheduleBeforeDays = 'Elige cuántos días antes de la cita puede ser la nueva hora.';
+  }
   if (policy.confirmHours === null) errors.confirmHours = 'Elige tu plazo de confirmación (máximo 24 horas).';
   if (policy.cancelLimitHours === null) errors.cancelLimitHours = 'Elige hasta cuándo pueden cancelar o reagendar.';
   if (policy.reminders.some((hours) => hours === null)) {
@@ -338,6 +346,10 @@ fields.deposit.addEventListener('blur', () => {
 
 fields.requiresDeposit.addEventListener('change', () => {
   $('deposit-fields').hidden = !fields.requiresDeposit.checked;
+});
+
+fields.rescheduleFrom.addEventListener('change', () => {
+  $('reschedule-before-field').hidden = fields.rescheduleFrom.value !== 'before';
 });
 
 fields.followupEnabled.addEventListener('change', () => {

@@ -1,7 +1,5 @@
 # Qpo · Especificación del proyecto
 
-Última actualización: 25 de octubre de 2026.
-
 *Sistema de agendamiento con abono, recordatorios automáticos y seguimiento posterior a la cita para emprendedores que venden por Instagram y WhatsApp.*
 
 ## 1. Resumen
@@ -14,7 +12,7 @@ Además, el sistema envía un mensaje de seguimiento después de la cita y manti
 
 ## 2. Problema
 
-Muchos emprendedores (tatuadores, peluqueras, barberos, dentistas) cotizan y coordinan por Instagram y WhatsApp, y agendan a mano. Envían horas desde un texto guardado en notas, piden comprobantes de transferencia, anotan las citas en un calendario y después buscan en la conversación qué quería el cliente. Esto implica:
+Muchos emprendedores (tatuadores, peluqueras, barberos, manicuristas, etc) cotizan y coordinan por Instagram y WhatsApp, y agendan a mano. Envían horas desde un texto guardado en notas, piden comprobantes de transferencia, anotan las citas en un calendario y después buscan en la conversación qué quería el cliente. Esto implica:
 
 - Muchos pasos manuales por cada reserva.
 - Riesgo de ofrecer horas ya ocupadas.
@@ -123,6 +121,7 @@ Al crear su cuenta, el profesional debe definir su política; sin ella no puede 
 | Monto del abono | Definido por el profesional, entre $1.000 y $500.000. Se descuenta del precio total acordado. |
 | Reagendamientos permitidos | 0, 1, 2 o 3. |
 | Plazo para reagendar | 7, 14 o 30 días, contados siempre desde la fecha de la cita original, aunque se reagende varias veces. Con abono, es también la vigencia del abono. |
+| Desde cuándo puede ser la nueva hora | Cualquier hora libre desde mañana (puede adelantar la cita); hasta 1, 2, 3, 4, 5 o 7 días antes de la cita original; o solo después de la cita original, desde el día siguiente. Nunca antes de mañana ni dentro del límite para cancelar o reagendar. |
 | Límite para cancelar o reagendar | 12, 24, 48 o 72 horas antes de la cita (sugerido: 24). Después, la cita ya no se puede reagendar y una cancelación cuenta como tardía. |
 | Plazo de confirmación | 1, 2, 3, 6, 12 o 24 horas. Nunca más de 24. |
 | Anticipación mínima de reserva | No se configura: la calcula el sistema como el plazo de confirmación más 2 horas. Con 24 h para confirmar, solo se ofrecen horas que empiecen al menos 26 h después. Así la confirmación siempre llega antes de la cita. |
@@ -139,7 +138,7 @@ Al crear su cuenta, el profesional debe definir su política; sin ella no puede 
 
 ### 6.3 Reagendamiento (lo gestiona el cliente)
 
-- Si presiona Reagendar antes del límite, el sistema le muestra las horas libres dentro de la vigencia.
+- Si presiona Reagendar antes del límite, el sistema le muestra las horas libres dentro de la vigencia: desde lo que permita la política (desde mañana, desde unos días antes de la cita original o desde el día siguiente a ella) hasta que vence el plazo para reagendar. La regla queda guardada con la cita, así que si el profesional cambia su política, las citas ya agendadas no cambian.
 - No hay nuevo pago y el enlace es de un solo uso.
 - La cita se actualiza automáticamente, el profesional recibe un aviso y el cliente recibe un nuevo enlace de Google Calendar, con la indicación de borrar el evento anterior.
 - Si ya no quedan reagendamientos o pasó el límite, la opción no está disponible.
@@ -236,34 +235,38 @@ Reagendar no es un estado propio: la cita mantiene su estado, cambia de fecha y 
 - **Confiabilidad:** respaldos de la base de datos; registro de pagos y notificaciones; tareas programadas persistentes e idempotentes, que no envían dos veces el mismo mensaje.
 - **Fechas y horas:** se guardan en UTC y se muestran en la zona horaria America/Santiago, considerando el cambio de horario.
 
-## 10. Tecnologías preliminares (a acordar en el equipo)
+## 10. Tecnologías
 
 | Área | Elección | Nota |
 | --- | --- | --- |
 | Frontend | HTML, CSS y JavaScript |  |
 | Backend | Node.js con Express |  |
 | Base de datos | PostgreSQL | Restricción para evitar citas superpuestas. |
-| Pagos | Mercado Pago, en ambiente de pruebas; cada profesional conecta su cuenta (OAuth) | Confirmación por webhook; devoluciones por API. |
-| WhatsApp | API de WhatsApp Business en modo de pruebas | Requiere plantillas aprobadas por Meta. |
+| Pagos | Mercado Pago (Checkout Pro con la API de Orders), en ambiente de pruebas | Qpo consulta el resultado del pago (al volver el cliente y cada minuto) y además acepta el webhook con firma; devoluciones reales por API. En el prototipo, una cuenta de prueba de la plataforma; en la versión real, cada profesional conecta la suya (OAuth). |
+| WhatsApp | WhatsApp Cloud API de Meta, con el número de prueba | Mensajes de texto dentro de la ventana de 24 horas. En la versión real, plantillas de categoría "Utilidad" aprobadas por Meta. |
 | Correo | Nodemailer con una cuenta de Gmail | Gratis y ya instalado en el proyecto. |
 | Imágenes | Carpeta uploads/ del servidor, fuera de public/ | Solo imágenes: máximo 5 MB (referencia) y 2 MB (seguimiento). |
-| Imágenes | Cloudinary, S3 u otro | Por definir, con tamaño y formatos máximos. |
 | Calendario | Enlace de Google Calendar, sin API |  |
-| Tareas programadas | Proceso periódico (node-cron) que lee una tabla de tareas pendientes | La tabla permite retomar tareas si el servidor se reinicia. |
-| Hosting | inc.cl (por confirmar soporte de Node.js y PostgreSQL) | No debe dormir la app, o las tareas programadas fallan. |
+| Tareas programadas | node-cron cada minuto (`services/scheduler.js`) | Las tareas se calculan desde los datos: nada se pierde si el servidor se reinicia y nada se envía dos veces. |
+| Hosting | Demostración en localhost; hosting por investigar (inc.cl u otra plataforma) | No debe dormir la app, o las tareas programadas fallan. |
 | Control de versiones | Git y GitHub |  |
 
-**Frontend preparado para el backend.** Todas las pantallas piden y envían sus datos por un solo archivo, `api.js`, siguiendo el contrato de `docs/api.md`. Mientras no exista el servidor, las respuestas vienen de una API simulada (`mock-api.js`) que guarda los datos en el navegador, e incluye una pasarela de pago simulada. Cuando el backend esté listo, se cambia una sola línea (`USE_MOCK = false`) y las pantallas no se tocan.
+**Frontend y backend conectados.** Todas las pantallas piden y envían sus datos por un solo archivo, `api.js`, siguiendo el contrato de `docs/api.md`. Mientras se construía el servidor usaron una API simulada (`mock-api.js`); al terminarlo se cambió una sola línea (`USE_MOCK = false`) y las pantallas no se tocaron. La simulación se conserva como respaldo para mostrar las pantallas sin servidor.
 
 ## 11. Alcance, limitaciones y mejoras futuras
 
 - **Alcance del MVP:** todo lo descrito, con un profesional por cuenta y una sola duración de turno.
+- **Alcance del prototipo (demostración en localhost):**
+  - **Correo:** envío real con Gmail; es el canal principal del prototipo.
+  - **Mercado Pago:** cobros, rechazos y devoluciones reales en ambiente de pruebas, con una cuenta de prueba de la plataforma. Como el webhook no llega a localhost, Qpo consulta el resultado del pago. La conexión de cada profesional con OAuth está simulada en "Mi cuenta" y queda para la versión real.
+  - **WhatsApp:** envío real con el número de prueba de Meta, a destinatarios verificados (máximo 5) y dentro de la ventana de 24 horas (el destinatario escribe primero). Las plantillas aprobadas, necesarias para recordatorios fuera de esa ventana, quedan para la versión real.
+  - Sin las claves en `.env`, cada servicio se simula, así el sistema se puede mostrar completo sin cuentas externas.
 - **Limitaciones:**
   - Pagos y WhatsApp en ambiente de pruebas; la cotización queda fuera de la app.
-  - En modo de pruebas, WhatsApp solo envía a unos pocos números verificados, así que las pruebas con clientes reales se apoyan en el correo.
+  - En modo de pruebas, WhatsApp solo envía a unos pocos números verificados y dentro de la ventana de 24 horas, así que las pruebas con clientes reales se apoyan en el correo.
   - Los mensajes de WhatsApp salen del número de la plataforma, no del número de cada profesional.
   - El plan B de enlaces cortos de WhatsApp no es automático: requiere que alguien haga clic para enviar.
-- **Mejoras futuras:** pagos y WhatsApp en producción, varios servicios con distinta duración, varios profesionales por local, citas recurrentes, reportes de ingresos e inasistencias, y aplicación móvil.
+- **Mejoras futuras:** pagos con OAuth por profesional y WhatsApp con plantillas aprobadas, en producción; varios servicios con distinta duración, varios profesionales por local, citas recurrentes, reportes de ingresos e inasistencias, y aplicación móvil.
 
 ## 12. Resultados esperados y cómo venderlo
 
@@ -279,9 +282,9 @@ Reagendar no es un estado propio: la cita mantiene su estado, cambia de fecha y 
 
 ### Decisiones tomadas
 
-- **Modelo de cobro:** cada profesional conecta su propia cuenta de Mercado Pago desde "Mi cuenta" (OAuth). Qpo crea los pagos a nombre del profesional y el abono llega directo a su cuenta; Qpo no intermedia dinero ni cobra comisión.
+- **Modelo de cobro:** cada profesional conecta su propia cuenta de Mercado Pago desde "Mi cuenta" (OAuth). Qpo crea los pagos a nombre del profesional y el abono llega directo a su cuenta; Qpo no intermedia dinero ni cobra comisión. En el prototipo, la conexión está simulada y los cobros usan una cuenta de prueba de la plataforma (sección 11).
 - **Pasarela:** Mercado Pago, en ambiente de pruebas. Las devoluciones salen de la cuenta del profesional, que necesita saldo disponible, y pueden hacerse hasta 180 días después del pago. El costo de la devolución lo asume el profesional; si Mercado Pago reintegra o no la comisión del cobro queda por confirmar.
-- **WhatsApp:** número de prueba de Meta (envía hasta a 5 números verificados) con plantillas de categoría "Utilidad" aprobadas por Meta: confirmación, recordatorio con y sin "Reagendar" y seguimiento. El correo es el canal principal en la prueba.
+- **WhatsApp:** WhatsApp Cloud API con el número de prueba de Meta (envía hasta a 5 números verificados). El prototipo envía mensajes de texto, que llegan dentro de la ventana de 24 horas; en la versión real se usarán plantillas de categoría "Utilidad" aprobadas por Meta: confirmación, recordatorio con y sin "Reagendar" y seguimiento. El correo es el canal principal en la prueba. Para usar la API, Meta exigió verificar el negocio del portafolio comercial.
 - **Correo:** Nodemailer (ya instalado en el proyecto) con una cuenta de Gmail y una contraseña de aplicación.
 - **Imágenes:** carpeta `uploads/` del servidor, fuera de `public/`, servidas solo al profesional dueño de la cita.
 - **Datos personales:** la política indica escribir a privacidad@qpo.cl con el RUT o WhatsApp. Qpo responde por correo con los datos o los elimina; las citas pasadas se conservan para el historial del profesional, pero sin nombre, RUT, WhatsApp, correo ni imágenes ("Cliente eliminado").
@@ -291,4 +294,4 @@ Reagendar no es un estado propio: la cita mantiene su estado, cambia de fecha y 
 
 - [ ] Integrantes y responsabilidades de cada uno.
 - [ ] Hosting: confirmar con inc.cl si su Web Hosting permite aplicaciones Node.js, bases de datos PostgreSQL y una app siempre encendida (necesaria para los recordatorios). Si no, usar una plataforma con plan gratuito o de prueba para la demostración.
-- [ ] Página "Mi cuenta": editar nombre del negocio, rubro, correo y contraseña, y conectar Mercado Pago (en desarrollo).
+- [x] Página "Mi cuenta": editar nombre del negocio, rubro, correo y contraseña, y conectar Mercado Pago (conexión simulada en el prototipo).
