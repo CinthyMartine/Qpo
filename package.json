@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "description": "Sistema de agendamiento con abono y recordatorios para emprendedores que venden por Instagram y WhatsApp.",
   "main": "server.js",
-    "scripts": {
+  "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "eliminar-datos": "node scripts/eliminar-datos.js"
   },
   "repository": {
     "type": "git",

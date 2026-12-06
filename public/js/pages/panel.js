@@ -141,6 +141,7 @@ function visibleAppointments() {
 /* ---------- Historial del cliente (lo calcula la API) ---------- */
 // Solo se destacan inasistencias y cancelaciones tardías: cancelar a tiempo no es una falta
 function historyBadge(a) {
+  if (a.dataErased) return el('span', 'badge', 'Datos eliminados');
   const { total = 1, noShows = 0, lateCancellations = 0 } = a.history || {};
 
   if (total <= 1 && noShows === 0 && lateCancellations === 0) {
@@ -287,9 +288,14 @@ function renderItem(a) {
   if (a.deposit) head.append(el('span', ...DEPOSIT_STATUS[a.deposit.status]));
   head.append(historyBadge(a));
 
-    const contact = [a.customer.rut ? `RUT ${formatRut(a.customer.rut)}` : 'Sin RUT', a.customer.whatsapp, a.customer.email];
-  if (a.customer.instagram) contact.push(a.customer.instagram);
-  contact.push(`Avisos por ${a.customer.channel === 'whatsapp' ? 'WhatsApp y correo' : 'correo'}`);
+  const contact = [];
+  if (a.dataErased) {
+    contact.push('El cliente pidió eliminar sus datos personales (Ley 21.719).');
+  } else {
+    contact.push(a.customer.rut ? `RUT ${formatRut(a.customer.rut)}` : 'Sin RUT', a.customer.whatsapp, a.customer.email);
+    if (a.customer.instagram) contact.push(a.customer.instagram);
+    contact.push(`Avisos por ${a.customer.channel === 'whatsapp' ? 'WhatsApp y correo' : 'correo'}`);
+  }
 
   const body = el('div', 'appt-item__body');
   body.append(head, el('p', 'appt-item__meta', contact.join(' · ')), el('p', 'appt-item__detail', a.detail));

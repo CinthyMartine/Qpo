@@ -67,6 +67,22 @@ curl -X POST http://localhost:3000/api/dev/notifications/test \
   -H "Content-Type: application/json" -d '{"channel":"whatsapp"}'
 ```
 
+## Eliminar los datos de un cliente (Ley 21.719)
+
+El cliente lo pide escribiendo a privacidad.qpo@gmail.com con su RUT o WhatsApp. El equipo de Qpo ejecuta:
+
+```bash
+npm run eliminar-datos -- 12.345.678-5     # o el WhatsApp: +56912345678
+```
+
+El comando muestra las citas del cliente y pide escribir `SI` para confirmar. Borra nombre, RUT, WhatsApp, correo, Instagram, detalle, imagen y el texto de sus avisos en todas sus citas; en el panel quedan como "Cliente eliminado". Si el cliente tiene una cita vigente o sin cerrar, no borra nada.
+
+Si tu base de datos se creó antes de este cambio, actualízala una vez (no borra datos):
+
+```bash
+psql -U postgres -d qupo -f db/eliminar-datos.sql
+```
+
 ## Pruebas automáticas
 
 ```bash

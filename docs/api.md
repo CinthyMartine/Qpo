@@ -80,6 +80,7 @@ Toda respuesta de error usa esta forma:
   "reschedulesUsed": 0,
   "reschedulesLeft": 1,
   "lateCancellation": false,
+  "dataErased": false,
   "deposit": {
     "amount": 15000,
     "status": "active",
@@ -99,6 +100,7 @@ Toda respuesta de error usa esta forma:
 - `confirmDeadline`: hasta cuándo puede confirmar el profesional. Se calcula con `confirmHours` desde `paidAt`.
 - `reschedulesUsed` y `reschedulesLeft`: reagendamientos usados y disponibles. Si `reschedulesUsed > 0`, el panel muestra la etiqueta "Reagendada".
 - `lateCancellation`: `true` si el cliente canceló después del límite de la política (`cancelLimitHours`).
+- `dataErased`: `true` si el cliente pidió eliminar sus datos personales. Entonces `fullName` es "Cliente eliminado", `rut`, `whatsapp` y `email` son `null`, `instagram` es `""` y `referenceUrl` es `null`. El panel muestra la etiqueta "Datos eliminados".
 - `deposit`: es `null` si la política no exige abono.
 - `history`: lo calcula el servidor con las citas de **ese profesional** y **ese cliente**. El cliente se identifica por su **RUT** o, si no tiene, por su **WhatsApp**. No incluye citas `pending_payment` ni `expired`.
   - `cancellations`: cancelaciones del cliente dentro del plazo.

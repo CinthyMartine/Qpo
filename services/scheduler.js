@@ -98,6 +98,7 @@ async function sendFollowups() {
      FROM appointments a
      JOIN policies pol ON pol.professional_id = a.professional_id
      WHERE a.status = 'done' AND pol.followup_enabled
+       AND NOT a.personal_data_erased                  -- cliente que pidió eliminar sus datos
        AND a.closed_at + make_interval(hours => pol.followup_delay_hours) <= now()
        AND a.closed_at > now() - make_interval(days => $1)
        AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.idempotency_key = 'followup:' || a.id)`,

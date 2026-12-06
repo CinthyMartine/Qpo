@@ -58,6 +58,7 @@ function toAppointment(row) {
     reschedulesUsed: row.reschedules_used,
     reschedulesLeft: row.reschedules_left,
     lateCancellation: row.late_cancellation,
+    dataErased: row.personal_data_erased,
     deposit: row.deposit_amount === null ? null : {
       amount: row.deposit_amount,
       status: row.deposit_status,
@@ -286,6 +287,7 @@ router.post('/:id/refund', async (req, res) => {
     await refundDeposit(client, current.id, reason);
 
     const a = await bookings.loadForMessages(current.id, client);
+    if (a.personal_data_erased) return; // el cliente pidió eliminar sus datos: no hay a quién avisar
     await bookings.notifyCustomer(a, 'refund', messages.depositRefunded(a, reason), `refund:${a.id}`, client);
   });
 });
