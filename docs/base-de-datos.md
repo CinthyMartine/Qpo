@@ -130,7 +130,7 @@ erDiagram
   ```
 
 - **Los tokens nunca se guardan tal cual**, solo su hash SHA-256 (enlaces) o bcrypt (contraseñas).
-- **Eliminar datos personales (Ley 21.719):** se borran nombre, RUT, WhatsApp, correo e imagen de la cita y se marca `personal_data_erased`; la cita se conserva para el historial del profesional.
+- **Eliminar datos personales (Ley 21.719):** el cliente lo pide a privacidad.qpo@gmail.com y el equipo de Qpo ejecuta `npm run eliminar-datos -- <RUT o WhatsApp>` (`scripts/eliminar-datos.js`). En todas las citas de ese cliente, con cualquier profesional, se borran nombre, RUT, WhatsApp, correo, Instagram, detalle e imagen, y se marca `personal_data_erased`. También se borra el texto de sus avisos (`notifications`) y se anulan sus enlaces. Las citas se conservan como "Cliente eliminado", así el resumen de cada profesional no cambia. Si el cliente tiene una cita vigente o sin cerrar, no se borra nada. Por eso `customer_whatsapp` y `customer_email` aceptan `NULL`, solo cuando `personal_data_erased` es verdadero (restricción `appointments_contact_required`). Para una base ya creada: `db/eliminar-datos.sql`.
 - **Las tareas programadas no tienen tabla propia.** `services/scheduler.js` las calcula cada minuto desde las fechas de las citas y los avisos ya enviados. Así no se pierden si el servidor se reinicia y se recalculan solas al reagendar.
 
 ## Datos de prueba (`seed.sql`)

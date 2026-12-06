@@ -142,7 +142,7 @@ export function policyLines({
   }
 
   lines.push('Registramos si asistes a tus citas. Solo el profesional puede ver ese historial.');
-  lines.push('Para ver o eliminar tus datos personales, escribe a privacidad@qpo.cl indicando tu RUT o WhatsApp.');
+  lines.push('Para ver o eliminar tus datos personales, escribe a privacidad.qpo@gmail.com indicando tu RUT o WhatsApp.');
   return lines;
 }
 

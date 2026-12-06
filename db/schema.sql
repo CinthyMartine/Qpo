@@ -238,8 +238,8 @@ CREATE TABLE appointments (
   -- Datos del cliente (no tiene cuenta). El historial se cuenta por RUT o, sin RUT, por WhatsApp.
   customer_full_name    VARCHAR(100) NOT NULL,
   customer_rut          VARCHAR(10)  CHECK (customer_rut ~ '^[0-9]{7,8}-[0-9K]$'),   -- 12345678-5
-  customer_whatsapp     VARCHAR(12)  NOT NULL CHECK (customer_whatsapp ~ '^\+569[0-9]{8}$'),
-  customer_email        VARCHAR(254) NOT NULL,
+  customer_whatsapp     VARCHAR(12)  CHECK (customer_whatsapp ~ '^\+569[0-9]{8}$'),   -- NULL solo si se eliminaron sus datos
+  customer_email        VARCHAR(254),                                                -- NULL solo si se eliminaron sus datos
   customer_instagram    VARCHAR(60)  NOT NULL DEFAULT '',
   customer_channel      VARCHAR(10)  NOT NULL CHECK (customer_channel IN ('whatsapp', 'email')),
   detail                TEXT         NOT NULL CHECK (char_length(detail) >= 10),
@@ -257,6 +257,12 @@ CREATE TABLE appointments (
 
   created_at            TIMESTAMPTZ  NOT NULL DEFAULT now(),
   updated_at            TIMESTAMPTZ  NOT NULL DEFAULT now(),
+
+  -- WhatsApp y correo son obligatorios, salvo que el cliente haya pedido eliminar sus datos
+  -- (scripts/eliminar-datos.js)
+  CONSTRAINT appointments_contact_required CHECK (
+    personal_data_erased OR (customer_whatsapp IS NOT NULL AND customer_email IS NOT NULL)
+  ),
 
   -- Nunca dos citas activas que se superpongan para el mismo profesional,
   -- aunque dos personas reserven en el mismo instante (docs/api.md, sección 5).
