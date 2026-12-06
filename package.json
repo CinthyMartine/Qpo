@@ -11,16 +11,16 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/CinthyMartine/Qupo.git"
+    "url": "git+https://github.com/CinthyMartine/Qpo.git"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Paula Andrade, Gerardo Crisóstomo, Cinthya Martínez",
+  "license": "MIT",
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/CinthyMartine/Qupo/issues"
+    "url": "https://github.com/CinthyMartine/Qpo/issues"
   },
-  "homepage": "https://github.com/CinthyMartine/Qupo#readme",
+  "homepage": "https://github.com/CinthyMartine/Qpo#readme",
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.8",
