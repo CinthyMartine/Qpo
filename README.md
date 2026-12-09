@@ -28,9 +28,9 @@ Requisitos: Node.js 20 o superior y PostgreSQL 14 o superior.
    ```
 3. Crear la base de datos y cargar el esquema y los datos de prueba:
    ```bash
-   createdb -U postgres qupo
-   psql -U postgres -d qupo -f db/schema.sql
-   psql -U postgres -d qupo -f db/seed.sql
+   createdb -U postgres qpo
+   psql -U postgres -d qpo -f db/schema.sql
+   psql -U postgres -d qpo -f db/seed.sql
    ```
 4. Iniciar el servidor:
    ```bash
@@ -80,7 +80,7 @@ El comando muestra las citas del cliente y pide escribir `SI` para confirmar. Bo
 Si tu base de datos se creó antes de este cambio, actualízala una vez (no borra datos):
 
 ```bash
-psql -U postgres -d qupo -f db/eliminar-datos.sql
+psql -U postgres -d qpo -f db/eliminar-datos.sql
 ```
 
 ## Pruebas automáticas
